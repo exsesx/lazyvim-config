@@ -2,6 +2,8 @@ if vim.g.vscode then
   return
 end
 
+vim.api.nvim_create_autocmd("FileType", { pattern = "markdown", command = "setlocal nospell" })
+
 -- do not add comment on the new line if the previous line is commented
 vim.api.nvim_create_autocmd("BufEnter", {
   pattern = "*",
@@ -37,4 +39,3 @@ vim.api.nvim_create_autocmd("BufEnter", {
 --     vim.cmd("silent! Copilot disable")
 --   end,
 -- })
-
