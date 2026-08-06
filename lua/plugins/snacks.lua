@@ -85,6 +85,11 @@ return {
       },
     },
     picker = {
+      previewers = {
+        diff = {
+          style = "syntax",
+        },
+      },
       layout = {
         fullscreen = false,
       },
