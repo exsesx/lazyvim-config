@@ -245,6 +245,7 @@ return {
           NormalFloat = {
             bg = colors.none,
           },
+          NeoTreeCursorLine = { link = "Visual" },
           FloatBorder = {
             bg = colors.none,
           },
