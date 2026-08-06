@@ -10,8 +10,11 @@ return {
     workspaces = {
       {
         name = "personal",
-        path = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents",
+        path = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Main",
       },
+    },
+    frontmatter = {
+      enabled = false,
     },
     picker = {
       name = "snacks.picker",
