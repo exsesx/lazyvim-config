@@ -16,5 +16,8 @@ return {
     picker = {
       name = "snacks.picker",
     },
+    ui = {
+      enable = false,
+    },
   },
 }
