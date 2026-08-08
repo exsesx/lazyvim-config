@@ -1,5 +1,3 @@
-local utils = require("neo-tree.utils")
-
 return {
   "nvim-neo-tree/neo-tree.nvim",
   optional = true,
@@ -31,11 +29,6 @@ return {
           icon.text, icon.highlight = require("mini.icons").get("lsp", node.extra.kind.name)
         end,
       },
-      -- TODO: WIP, Improve icons
-      -- modified = {
-      --   symbol = "󰷬",
-      --   highlight = "NeoTreeModified",
-      -- },
       git_status = {
         symbols = {
           added = "", -- or "✚", but this is redundant info if you use git_status_colors on the name
@@ -65,40 +58,6 @@ return {
         },
       },
       commands = {
-        trash = function(state)
-          local inputs = require("neo-tree.ui.inputs")
-          local path = state.tree:get_node().path
-          local _, name = utils.split_path(path)
-
-          local msg = string.format("Are you sure you want to trash '%s'?", name)
-
-          inputs.confirm(msg, function(confirmed)
-            if not confirmed then
-              return
-            end
-
-            vim.fn.system({ "trash", path })
-
-            require("neo-tree.sources.manager").refresh(state.name)
-          end)
-        end,
-
-        trash_visual = function(state, selected_nodes)
-          local inputs = require("neo-tree.ui.inputs")
-          local msg = "Are you sure you want to trash " .. #selected_nodes .. " files ?"
-
-          inputs.confirm(msg, function(confirmed)
-            if not confirmed then
-              return
-            end
-            for _, node in ipairs(selected_nodes) do
-              vim.fn.system({ "trash", node.path })
-            end
-
-            require("neo-tree.sources.manager").refresh(state.name)
-          end)
-        end,
-
         open_visual = function(state, selected_nodes)
           if #selected_nodes == 0 then
             return

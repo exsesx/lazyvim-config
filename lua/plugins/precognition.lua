@@ -11,7 +11,6 @@ return {
   },
   opts = {
     startVisible = false,
-    showBlankVirtLine = true,
     disabled_fts = {
       "dashboard",
     },

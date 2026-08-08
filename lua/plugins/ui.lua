@@ -1,80 +1,16 @@
 -- https://www.lazyvim.org/plugins/colorscheme
 
----@module "tokyonight"
 ---@module "catppuccin"
 
 local dark_colorscheme = "catppuccin-mocha"
 
 return {
-  {
-    "folke/tokyonight.nvim",
-    lazy = true,
-    -- priority = 1000,
-    ---@type tokyonight.Config
-    opts = {
-      style = "moon",
-      transparent = true,
-      styles = {
-        sidebars = "transparent",
-        floats = "transparent",
-        comments = { italic = true },
-        keywords = { italic = false },
-        functions = {},
-        variables = {},
-      },
-      cache = true,
-      on_colors = function(colors)
-        colors.bg_statusline = colors.none
-        colors.border = colors.blue -- border splits color
-      end,
-      on_highlights = function(hl, colors)
-        ---@diagnostic disable-next-line: param-type-mismatch
-        -- hl.LspInlayHint = vim.tbl_extend("force", hl.LspInlayHint, { bg = colors.none })
-
-        ---@diagnostic disable-next-line: param-type-mismatch
-        hl.TabLineFill = vim.tbl_extend("force", hl.TabLineFill, { bg = colors.none })
-
-        ---@diagnostic disable-next-line: param-type-mismatch
-        hl.Todo = vim.tbl_extend("force", hl.Todo, { bg = colors.none })
-
-        ---@diagnostic disable-next-line: param-type-mismatch
-        hl.Pmenu = vim.tbl_extend("force", hl.Pmenu, { bg = colors.none })
-
-        ---@diagnostic disable-next-line: param-type-mismatch
-        hl.BlinkCmpMenu = vim.tbl_extend("force", hl.Pmenu, { bg = colors.none })
-        hl.BlinkCmpMenuBorder = hl.FloatBorder
-
-        -- make neotree border "transparent", but keep splits border colored
-        hl.NeoTreeWinSeparator = { fg = colors.bg, bg = colors.none }
-
-        -- fixes weird red color (ansi brown?) while searching in fzf (live grep)
-        hl.FzfLuaLiveSym = { link = "FzfLuaFzfMatch" }
-
-        -- disable bold by default
-        hl.CursorLineNr = { fg = colors.orange }
-
-        -- gitsigns inline color fixes
-        hl.GitSignsAddInline = { bg = colors.git.add, fg = colors.bg }
-        hl.GitSignsChangeInline = { bg = colors.git.change, fg = colors.bg }
-        hl.GitSignsDeleteInline = { bg = colors.git.delete, fg = colors.bg }
-
-        -- snacks
-        hl.SnacksPickerSelected = { fg = colors.blue }
-      end,
-      plugins = {
-        auto = true,
-        markdown = true,
-      },
-    },
-  },
+  { "folke/tokyonight.nvim", enabled = false },
 
   {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)
       opts.options = vim.tbl_deep_extend("force", opts.options or {}, {
-        -- section_separators = { left = "", right = "" },
-        -- Uncomment and modify the line below to use different separators
-        -- section_separators = { left = "", right = "" },
         section_separators = { left = " ", right = " " },
         component_separators = "",
         theme = dark_colorscheme,
@@ -110,7 +46,7 @@ return {
         },
       })
 
-      -- TODO: This section in LazyVim is helpful, however it takes too much space
+      -- Remove the final lualine_c component to save space.
       if #opts.sections.lualine_c > 0 then
         table.remove(opts.sections.lualine_c, #opts.sections.lualine_c)
       end
@@ -164,14 +100,6 @@ return {
     lazy = false,
     priority = 1000,
     name = "catppuccin",
-    -- init = function()
-    --   -- https://github.com/LazyVim/LazyVim/issues/6355
-    --   local ok, mod = pcall(require, "catppuccin.groups.integrations.bufferline")
-    --
-    --   if ok and mod and not mod.get and type(mod.get_theme) == "function" then
-    --     mod.get = mod.get_theme
-    --   end
-    -- end,
     opts = {
       flavour = "mocha",
       transparent_background = true,
@@ -182,7 +110,6 @@ return {
         diffview = true,
         harpoon = true,
         nvim_surround = true,
-        gitgraph = true,
         blink_cmp = {
           style = "bordered",
         },
@@ -198,7 +125,7 @@ return {
           ["@comment.todo"] = { link = "TodoFgTODO" },
           ["@comment.error"] = { link = "TodoFgFIX" },
 
-          -- HACK: Disable italic for cmdline icon
+          -- Keep the cmdline icon non-italic.
           NoiceCmdlineIcon = { fg = colors.sky, style = {} },
 
           -- NOTE: Neogit integration (https://github.com/catppuccin/nvim/blob/c1fcef5d7a6e8dd28392c3b04150b9c42b84a40e/lua/catppuccin/groups/integrations/neogit.lua)

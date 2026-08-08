@@ -1,6 +1,5 @@
 return {
   "mcauley-penney/visual-whitespace.nvim",
-  -- event = "ModeChanged *:[vV\22]",
   event = "VeryLazy",
   config = function(_, opts)
     require("visual-whitespace").setup(opts)
@@ -54,5 +53,4 @@ return {
       },
     }
   end,
-  -- keys = { 'v', 'V', '<C-v>' }, -- optionally, lazy load on visual mode keys
 }

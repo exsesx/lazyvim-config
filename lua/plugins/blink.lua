@@ -2,25 +2,14 @@ return {
   {
     "Saghen/blink.cmp",
     opts = {
-      -- sources = {
-      --   -- TODO: https://github.com/kristijanhusak/vim-dadbod-completion/commit/1de1216
-      --   -- SQL extra doesn't reflect that yet
-      --   per_filetype = {
-      --     sql = { "snippets", "dadbod", "buffer" },
-      --   },
-      -- },
       keymap = {
         preset = "enter",
         ["<Tab>"] = {
           LazyVim.cmp.map({ "snippet_forward" }),
-          -- function()
-          --   return require("sidekick").nes_jump_or_apply()
-          -- end,
           function(cmp)
             -- NOTE: Inspired by - https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#confirm-candidate-on-tab-immediately-when-theres-only-one-completion-entry
             local completion_list = require("blink.cmp.completion.list")
 
-            -- XXX: include AI (copilot) in this case?
             local non_snippet_items = vim.tbl_filter(function(item)
               return item.source_id ~= "snippets"
             end, completion_list.items)
@@ -42,29 +31,6 @@ return {
       },
       fuzzy = {
         sorts = {
-          -- NOTE: Deprioritize Emmet Language Server
-          -- function(a, b)
-          --   if a.source_name ~= "LSP" or b.source_name ~= "LSP" then
-          --     return
-          --   end
-          --
-          --   local client_a = vim.lsp.get_client_by_id(a.client_id)
-          --   local client_b = vim.lsp.get_client_by_id(b.client_id)
-          --   if not client_a or not client_b then
-          --     return
-          --   end
-          --
-          --   local name_a = client_a.name
-          --   local name_b = client_b.name
-          --
-          --   if name_a == "emmet_language_server" and name_b ~= "emmet_language_server" then
-          --     return false
-          --   elseif name_a ~= "emmet_language_server" and name_b == "emmet_language_server" then
-          --     return true
-          --   else
-          --     return nil
-          --   end
-          -- end,
           "exact",
           "score",
           "sort_text",
@@ -75,10 +41,6 @@ return {
           range = "prefix",
         },
         list = { selection = { preselect = true, auto_insert = false } },
-        -- ghost_text = {
-        --   -- enabled = vim.g.ai_cmp,
-        --   enabled = false,
-        -- },
         menu = {
           border = "rounded",
           draw = {

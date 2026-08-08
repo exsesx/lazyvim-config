@@ -4,7 +4,7 @@ return {
   "folke/flash.nvim",
   enabled = not vim.g.vscode,
   keys = {
-    -- XXX: I rely on S too much for now, maybe someday
+    -- Preserve the default S behavior.
     {
       "S",
       false,

@@ -44,7 +44,6 @@ return {
       },
     },
     scroll = { enabled = false },
-    -- explorer = {},
     dashboard = {
       preset = {
         -- Cool ASCII project: https://itoa.hex.dance/
@@ -121,11 +120,6 @@ return {
       win = {
         input = {
           keys = {
-            -- to close the picker on ESC instead of going to normal mode,
-            -- add the following keymap to your config
-            -- NOTE: I'm going to use C-[ to go to normal mode, because Esc exit makes me faster
-            -- ["<Esc>"] = { "close", mode = { "n", "i" } },
-
             -- for ignOre
             ["<a-o>"] = { "toggle_ignored", mode = { "i", "n" } },
             -- for hIdden

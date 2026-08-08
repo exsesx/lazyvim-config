@@ -25,17 +25,10 @@ vim.api.nvim_create_autocmd("ColorScheme", {
   end,
 })
 
--- HACK: Disable bashls diagnostics for .env files
+-- Disable bashls diagnostics for .env files.
 vim.api.nvim_create_autocmd("BufEnter", {
   pattern = { ".env", ".env.*" },
   callback = function(args)
     vim.diagnostic.enable(false, { bufnr = args.buf })
   end,
 })
-
--- vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
---   pattern = "*",
---   callback = function()
---     vim.cmd("silent! Copilot disable")
---   end,
--- })
