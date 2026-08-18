@@ -1,3 +1,26 @@
+local prose_filetypes = {
+  [""] = true,
+  gitcommit = true,
+  markdown = true,
+  ["markdown.mdx"] = true,
+  text = true,
+}
+
+local automatic_prose_sources = {
+  lsp = true,
+  path = true,
+}
+
+local function should_auto_show(ctx, items)
+  if not prose_filetypes[vim.bo[ctx.bufnr].filetype] then
+    return true
+  end
+
+  return vim.iter(items):any(function(item)
+    return automatic_prose_sources[item.source_id] == true
+  end)
+end
+
 return {
   {
     "Saghen/blink.cmp",
@@ -42,6 +65,7 @@ return {
         },
         list = { selection = { preselect = true, auto_insert = false } },
         menu = {
+          auto_show = should_auto_show,
           border = "rounded",
           draw = {
             columns = {
