@@ -1,6 +1,9 @@
 return {
   "NeogitOrg/neogit",
   cmd = "Neogit",
+  keys = {
+    { "<leader>gn", "<Cmd>Neogit kind=tab<CR>", desc = "Open Neogit" },
+  },
   dependencies = {
     "nvim-lua/plenary.nvim",
     "sindrets/diffview.nvim",

@@ -1,16 +1,42 @@
--- NOTE: VS Code friendly muscle memory keymaps
+-- Shared LazyVim shortcuts for terminal Neovim and VS Code.
 
 local map = vim.keymap.set
 local del = vim.keymap.del
-
--- Muscle memory ¯\_(ツ)_/¯
 
 del("n", "<leader>l")
 map("n", "<leader>ll", ":Lazy<CR>", { desc = "Lazy" })
 map("n", "<leader>le", ":LazyExtras<CR>", { desc = "Lazy Extras" })
 
-map("n", "<leader>ld", "<leader>cd", { desc = "Line Diagnostics", remap = true })
-map({ "n", "v" }, "<leader>lf", "<leader>cf", { desc = "Format", remap = true })
+-- From Primeagen and https://vineeth.io/posts/neovim-setup
+map(
+  "n",
+  "J",
+  ":let p=getpos('.')<bar>join<bar>call setpos('.', p)<cr>",
+  { desc = "Join lines and keep cursor position", silent = true }
+)
+map("n", "n", "nzzzv", { desc = "Next search result and center" })
+map("n", "N", "Nzzzv", { desc = "Previous search result and center" })
+map("n", "Q", "<nop>", { desc = "Disable Ex mode" })
 
-map("n", "<leader>lr", "<leader>cr", { desc = "Rename (inc-rename.nvim)", remap = true })
-map("n", "<leader>lR", "<leader>cR", { desc = "Rename File", remap = true })
+-- NOTE: Interesting stuff https://www.reddit.com/r/neovim/comments/1h7f0bz/share_your_coolest_keymap/
+map("n", "yc", "yygccp", { desc = "Duplicate a line and comment out the first line", remap = true })
+
+-- inspired by helix, tbh
+map({ "n", "x" }, "gl", "$", { remap = true, desc = "Go to last character of the line" })
+map({ "n", "x" }, "gh", "^", { remap = true, desc = "Go to first character of the line" })
+
+map("n", "]p", "]p`[=`]", { desc = "Paste after and format" })
+map("n", "[p", "[p`[=`]", { desc = "Paste before and format" })
+
+map("x", "]p", "p`[=`]`[", { desc = "Replace selection and format" })
+map("x", "[p", "P`[=`]`[", { desc = "Replace selection and format" })
+
+-- Replace selection and format without overwriting the clipboard
+map("x", "<leader>p", '"_dP`[=`]`[', { desc = "Replace selection and format" })
+map("x", "<leader>P", '"_dP`[=`]`[', { desc = "Replace selection and format" })
+
+-- Delete visual selection without overwriting the clipboard
+map("x", "<leader>d", '"_d', { desc = "Delete selection" })
+
+-- Change visual selection without overwriting the clipboard
+map("x", "<leader>c", '"_c', { desc = "Change selection" })

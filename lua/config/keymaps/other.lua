@@ -1,46 +1,16 @@
-if vim.g.vscode then
-  return
-end
-
 local map = vim.keymap.set
 local del = vim.keymap.del
 
--- From Primeagen and https://vineeth.io/posts/neovim-setup
-map(
-  "n",
-  "J",
-  ":let p=getpos('.')<bar>join<bar>call setpos('.', p)<cr>",
-  { desc = "Join lines and keep cursor position", silent = true }
-)
 map("n", "<C-d>", "<C-d>zz", { desc = "Half page down and center" })
 map("n", "<C-u>", "<C-u>zz", { desc = "Half page up and center" })
-map("n", "n", "nzzzv", { desc = "Next search result and center" })
-map("n", "N", "Nzzzv", { desc = "Previous search result and center" })
-map("n", "Q", "<nop>", { desc = "Disable Ex mode" })
-
--- NOTE: Interesting stuff https://www.reddit.com/r/neovim/comments/1h7f0bz/share_your_coolest_keymap/
-map("n", "yc", "yygccp", { desc = "Duplicate a line and comment out the first line", remap = true })
-
--- inspired by helix, tbh
-map({ "n", "x" }, "gl", "$", { remap = true, desc = "Go to last character of the line" })
-map({ "n", "x" }, "gh", "^", { remap = true, desc = "Go to first character of the line" })
-
-map("n", "]p", "]p`[=`]", { desc = "Paste after and format" })
-map("n", "[p", "[p`[=`]", { desc = "Paste before and format" })
-
-map("x", "]p", "p`[=`]`[", { desc = "Replace selection and format" })
-map("x", "[p", "P`[=`]`[", { desc = "Replace selection and format" })
-
--- Replace selection and format without overwriting the clipboard
-map("x", "<leader>p", '"_dP`[=`]`[', { desc = "Replace selection and format" })
-map("x", "<leader>P", '"_dP`[=`]`[', { desc = "Replace selection and format" })
-
--- Delete visual selection without overwriting the clipboard
-map("x", "<leader>d", '"_d', { desc = "Delete selection" })
-
--- Change visual selection without overwriting the clipboard
-map("x", "<leader>c", '"_c', { desc = "Change selection" })
 
 -- remove debug -> eval
 -- https://github.com/LazyVim/LazyVim/blob/25abbf546d564dc484cf903804661ba12de45507/lua/lazyvim/plugins/extras/dap/core.lua#L87
 del("v", "<leader>de")
+
+-- Terminal formatting, diagnostics, and rename aliases.
+map("n", "<leader>ld", "<leader>cd", { desc = "Line Diagnostics", remap = true })
+map({ "n", "v" }, "<leader>lf", "<leader>cf", { desc = "Format", remap = true })
+
+map("n", "<leader>lr", "<leader>cr", { desc = "Rename (inc-rename.nvim)", remap = true })
+map("n", "<leader>lR", "<leader>cR", { desc = "Rename File", remap = true })
