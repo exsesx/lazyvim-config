@@ -2,7 +2,8 @@
 
 ---@module "catppuccin"
 
-local dark_colorscheme = "catppuccin-mocha"
+-- Use the plugin instead of Neovim's bundled Catppuccin theme.
+local colorscheme = "catppuccin-nvim"
 
 return {
   { "folke/tokyonight.nvim", enabled = false },
@@ -13,7 +14,7 @@ return {
       opts.options = vim.tbl_deep_extend("force", opts.options or {}, {
         section_separators = { left = " ", right = " " },
         component_separators = "",
-        theme = dark_colorscheme,
+        theme = colorscheme,
       })
 
       opts.sections = vim.tbl_deep_extend("force", opts.sections or {}, {
@@ -80,7 +81,7 @@ return {
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = dark_colorscheme,
+      colorscheme = colorscheme,
     },
   },
 
@@ -101,10 +102,61 @@ return {
     priority = 1000,
     name = "catppuccin",
     opts = {
-      flavour = "mocha",
+      flavour = "auto",
+      background = {
+        dark = "mocha",
+        light = "latte",
+      },
       transparent_background = true,
       no_bold = true,
       no_italic = true,
+      -- Phase themes use neutral text and backgrounds. Panels use the terminal
+      -- background, so they blend in like the rest. Phase Mocha keeps
+      -- Catppuccin's accents; Phase Latte darkens each along its hue to 5:1
+      -- against the background, matching Rex's ANSI colors.
+      color_overrides = {
+        mocha = {
+          text = "#E0E6EC",
+          base = "#121315",
+          mantle = "#121315",
+          crust = "#121315",
+          surface0 = "#3A3D43",
+        },
+
+        latte = {
+          rosewater = "#9C5141",
+          flamingo = "#A7484A",
+          pink = "#A9398E",
+          mauve = "#8433EA",
+          red = "#CC0536",
+          maroon = "#C62139",
+          peach = "#B14304",
+          yellow = "#915905",
+          green = "#1F7603",
+          teal = "#047177",
+          sky = "#046D99",
+          sapphire = "#047081",
+          blue = "#115AE8",
+          lavender = "#4C5ACC",
+
+          text = "#252A32",
+          base = "#EEF0F3",
+          mantle = "#EEF0F3",
+          crust = "#EEF0F3",
+        },
+      },
+      -- Match Rex's Phase Mocha and Phase Latte selections, keeping syntax colors.
+      highlight_overrides = {
+        mocha = {
+          Visual = { bg = "#3A3D43" },
+        },
+
+        latte = {
+          Visual = { bg = "#ADB8C6" },
+          -- Catppuccin derives it from mantle, which now matches the background.
+          CursorLine = { bg = "#D9DEE5" },
+        },
+      },
       integrations = {
         neogit = true,
         diffview = true,
@@ -120,6 +172,8 @@ return {
       ---@type CtpHighlightOverrideFn
       custom_highlights = function(colors)
         return {
+          VisualNOS = { link = "Visual" },
+
           ["@comment.note"] = { link = "TodoFgNote" },
           ["@comment.warning"] = { link = "TodoFgWarn" },
           ["@comment.todo"] = { link = "TodoFgTODO" },
@@ -172,7 +226,7 @@ return {
           NormalFloat = {
             bg = colors.none,
           },
-          NeoTreeCursorLine = { link = "Visual" },
+          NeoTreeCursorLine = { bg = colors.surface0 },
           FloatBorder = {
             bg = colors.none,
           },
