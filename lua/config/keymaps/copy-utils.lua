@@ -1,67 +1,72 @@
-if vim.g.vscode then
-  return
-end
-
 local map = vim.keymap.set
 
--- NOTE: copy file reference path and paste
--- handy tool, especially with lewis6991/fileline.nvim (../../plugins/fileline.lua)
-
-map("n", "<leader>xa", function()
-  local file = vim.fn.expand("%:p")
+local function copy_reference(absolute, visual)
+  local file = vim.fn.expand(absolute and "%:p" or "%:.")
   local line = vim.fn.line(".")
-  local text = file .. ":" .. line
-  vim.fn.setreg("+", text)
-  vim.notify("Copied absolute path: " .. text, vim.log.levels.INFO)
-end, { desc = "Copy absolute file path and line number to clipboard" })
+  local location = tostring(line)
 
-map("v", "<leader>xa", function()
-  local file = vim.fn.expand("%:p")
-  local start_pos = vim.fn.getpos("v")
-  local end_pos = vim.fn.getpos(".")
-  local start_line = math.min(start_pos[2], end_pos[2])
-  local end_line = math.max(start_pos[2], end_pos[2])
-  local text = file .. ":" .. start_line .. "-" .. end_line
-  vim.fn.setreg("+", text)
-  vim.notify("Copied absolute path: " .. text, vim.log.levels.INFO)
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
-end, { desc = "Copy absolute file path with line range to clipboard" })
+  if visual then
+    local anchor = vim.fn.line("v")
+    location = math.min(anchor, line) .. "-" .. math.max(anchor, line)
+  end
 
-map("n", "<leader>xy", function()
-  local file = vim.fn.expand("%:.")
-  local line = vim.fn.line(".")
-  local text = file .. ":" .. line
+  local text = file .. ":" .. location
   vim.fn.setreg("+", text)
   vim.notify("Copied: " .. text, vim.log.levels.INFO)
-end, { desc = "Copy file path and line number to clipboard" })
 
-map("v", "<leader>xy", function()
-  local file = vim.fn.expand("%:.")
-  local start_pos = vim.fn.getpos("v")
-  local end_pos = vim.fn.getpos(".")
-  local start_line = math.min(start_pos[2], end_pos[2])
-  local end_line = math.max(start_pos[2], end_pos[2])
-  local text = file .. ":" .. start_line .. "-" .. end_line
-  vim.fn.setreg("+", text)
-  vim.notify("Copied: " .. text, vim.log.levels.INFO)
-  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
-end, { desc = "Copy file path with line range to clipboard" })
+  if visual then
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "n", false)
+  end
+end
+
+for _, reference in ipairs({
+  { key = "<leader>xa", absolute = true, label = "absolute file path" },
+  { key = "<leader>xy", absolute = false, label = "file path" },
+}) do
+  map("n", reference.key, function()
+    copy_reference(reference.absolute, false)
+  end, { desc = "Copy " .. reference.label .. " and line number to clipboard" })
+
+  map("v", reference.key, function()
+    copy_reference(reference.absolute, true)
+  end, { desc = "Copy " .. reference.label .. " with line range to clipboard" })
+end
+
+local function exists(path)
+  return vim.fn.filereadable(path) == 1 or vim.fn.isdirectory(path) == 1
+end
 
 map("n", "<leader>xo", function()
   local input = vim.fn.getreg("+")
   if input == "" then
     vim.notify("Clipboard is empty", vim.log.levels.ERROR)
+
     return
   end
-  -- Handle both :123 and :L123-456 formats, use first line for navigation
-  local lnum = input:match(":L(%d+)%-") or input:match(":(%d+)$")
-  local filepath = lnum and input:match("^(.+):L?%d+") or input
-  if vim.fn.filereadable(filepath) == 1 or vim.fn.isdirectory(filepath) == 1 then
-    vim.cmd("edit " .. vim.fn.fnameescape(filepath))
-    if lnum then
-      vim.api.nvim_win_set_cursor(0, { tonumber(lnum), 0 })
+
+  local path, line = input, nil
+  if not exists(input) then
+    path, line = input:match("^(.+):L?(%d+)%-%d+$")
+    if not path then
+      path, line = input:match("^(.+):L?(%d+)$")
     end
-  else
-    vim.notify("Invalid file or directory: " .. filepath, vim.log.levels.ERROR)
   end
-end, { noremap = true, desc = "Go to location in clipboard" })
+
+  if not path or not exists(path) then
+    vim.notify("Invalid file or directory: " .. input, vim.log.levels.ERROR)
+
+    return
+  end
+
+  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+  if not ok then
+    vim.notify("Could not open reference: " .. tostring(err), vim.log.levels.ERROR)
+
+    return
+  end
+
+  if line then
+    local target = math.max(1, math.min(tonumber(line), vim.api.nvim_buf_line_count(0)))
+    vim.api.nvim_win_set_cursor(0, { target, 0 })
+  end
+end, { desc = "Go to location in clipboard" })

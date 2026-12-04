@@ -50,7 +50,41 @@ return {
           ["D"] = "trash",
           ["L"] = {
             function(state)
-              vim.fn.system({ "qlmanage", "-p", state.tree:get_node().path })
+              local node = state.tree:get_node()
+              if not node or not node.path then
+                vim.notify("Select a file or directory for Quick Look", vim.log.levels.ERROR)
+
+                return
+              end
+
+              if vim.fn.executable("qlmanage") ~= 1 then
+                vim.notify("Quick Look requires macOS qlmanage", vim.log.levels.ERROR)
+
+                return
+              end
+
+              local started, spawn_error = pcall(
+                vim.system,
+                { "qlmanage", "-p", node.path },
+                { text = true },
+                vim.schedule_wrap(function(result)
+                  if result.code ~= 0 then
+                    local details = vim.trim(result.stderr or "")
+                    vim.notify(
+                      "Quick Look exited with code "
+                        .. result.code
+                        .. (details == "" and "" or ": " .. details),
+                      vim.log.levels.ERROR
+                    )
+                  end
+                end)
+              )
+              if not started then
+                vim.notify(
+                  "Could not start Quick Look: " .. tostring(spawn_error),
+                  vim.log.levels.ERROR
+                )
+              end
             end,
             desc = "Quick Look",
           },

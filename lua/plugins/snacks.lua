@@ -64,17 +64,61 @@ return {
             ["source"] = {
               "<cr>",
               function(self)
-                vim.notify(
-                  vim.fn.system({ "bun", "run", vim.api.nvim_buf_get_name(self.buf) }),
-                  "info",
-                  {
+                local function notify(message, level)
+                  vim.notify(message, level, {
                     id = "typescript_scratch",
                     title = "Scratch",
                     opts = function(notif)
                       notif.ft = "typescript"
                     end,
-                  }
+                  })
+                end
+
+                if vim.fn.executable("bun") ~= 1 then
+                  notify("Bun is not available on PATH", vim.log.levels.ERROR)
+
+                  return
+                end
+
+                local saved, save_error = pcall(vim.api.nvim_buf_call, self.buf, function()
+                  vim.cmd("silent write")
+                end)
+                if not saved or vim.bo[self.buf].modified then
+                  notify(
+                    "Could not save scratch: " .. tostring(save_error or "buffer is still modified"),
+                    vim.log.levels.ERROR
+                  )
+
+                  return
+                end
+
+                local started, spawn_error = pcall(
+                  vim.system,
+                  { "bun", "run", vim.api.nvim_buf_get_name(self.buf) },
+                  { text = true },
+                  vim.schedule_wrap(function(result)
+                    local output = vim.trim(result.stdout or "")
+                    local stderr = vim.trim(result.stderr or "")
+                    if stderr ~= "" then
+                      output = output == "" and stderr or output .. "\n" .. stderr
+                    end
+
+                    local level = stderr == "" and vim.log.levels.INFO or vim.log.levels.WARN
+                    if result.code ~= 0 then
+                      output = "Bun exited with code "
+                        .. result.code
+                        .. (output == "" and "" or "\n" .. output)
+                      level = vim.log.levels.ERROR
+                    elseif output == "" then
+                      output = "Completed without output"
+                    end
+
+                    notify(output, level)
+                  end)
                 )
+                if not started then
+                  notify("Could not start Bun: " .. tostring(spawn_error), vim.log.levels.ERROR)
+                end
               end,
               desc = "Run buffer (bun)",
               mode = { "n", "x" },

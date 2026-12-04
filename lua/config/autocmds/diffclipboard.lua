@@ -10,17 +10,15 @@ local function create_scratch_buffer(lines, name, ft)
   vim.bo[buf].swapfile = false
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = ft or ""
-  vim.api.nvim_buf_set_name(buf, name)
+  vim.api.nvim_buf_set_name(buf, ("DiffClipboard: %s [%d]"):format(name, buf))
 
   return buf
 end
 
 local function diff_clipboard(opts)
-  local current_line = vim.fn.line(".")
-  local start_line = opts.line1 or current_line
-  local end_line = opts.line2 or current_line
+  local start_line, end_line = opts.line1, opts.line2
 
-  if start_line == current_line and end_line == current_line then
+  if opts.range == 0 then
     start_line = 1
     end_line = vim.fn.line("$")
   end
@@ -36,16 +34,15 @@ local function diff_clipboard(opts)
   end
 
   clip_lines = vim.tbl_map(function(line)
-    return line:gsub("\r", "")
+    return line:gsub("\r$", "")
   end, clip_lines)
 
   vim.cmd("tabnew")
-  create_scratch_buffer(clip_lines, "DiffClipboard: Clipboard", ft)
-  vim.cmd("vnew")
-  create_scratch_buffer(sel_lines, "DiffClipboard: Selection", ft)
-
+  create_scratch_buffer(clip_lines, "Clipboard", ft)
   vim.cmd("diffthis")
-  vim.cmd("wincmd h")
+  vim.cmd("vnew")
+  create_scratch_buffer(sel_lines, "Selection", ft)
+
   vim.cmd("diffthis")
 end
 

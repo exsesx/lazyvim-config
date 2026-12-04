@@ -1,7 +1,6 @@
-if vim.g.vscode then
-  return
-end
-
 local map = vim.keymap.set
 
-map("n", "<leader>uu", "<CMD>Undotree<CR>", { desc = "Toggle Undotree" })
+map("n", "<leader>uu", function()
+  vim.cmd.packadd("nvim.undotree")
+  vim.cmd.Undotree()
+end, { desc = "Toggle Undotree" })
