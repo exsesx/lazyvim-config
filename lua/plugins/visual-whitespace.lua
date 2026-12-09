@@ -1,16 +1,20 @@
 return {
   "mcauley-penney/visual-whitespace.nvim",
-  event = "VeryLazy",
+  event = "ModeChanged *:[vV\22]",
+  keys = {
+    { "<leader>uv", desc = "Toggle Visual Whitespace" },
+  },
   config = function(_, opts)
     require("visual-whitespace").setup(opts)
 
     local default_fg = "#5d5f71"
 
     local on_colorscheme_change = function()
-      local visual_hl = vim.api.nvim_get_hl(0, { name = "Visual" })
+      local visual_hl = vim.api.nvim_get_hl(0, { name = "Visual", link = false })
+      local comment_hl = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
       vim.api.nvim_set_hl(0, "VisualNonText", {
-        fg = default_fg,
-        bg = visual_hl and visual_hl.bg,
+        fg = comment_hl.fg or default_fg,
+        bg = visual_hl.bg,
       })
     end
 

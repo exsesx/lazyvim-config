@@ -1,8 +1,16 @@
+local vault = vim.fn.expand("~")
+  .. "/Library/Mobile Documents/iCloud~md~obsidian/Documents/Personal"
+
 return {
   "obsidian-nvim/obsidian.nvim",
   version = "*",
   cmd = "Obsidian",
-  ft = "markdown",
+  event = {
+    "BufReadPre " .. vault .. "/*.md",
+    "BufNewFile " .. vault .. "/*.md",
+    "BufReadPre " .. vault .. "/**/*.md",
+    "BufNewFile " .. vault .. "/**/*.md",
+  },
   ---@module "obsidian"
   ---@type obsidian.config
   opts = {
@@ -10,7 +18,7 @@ return {
     workspaces = {
       {
         name = "personal",
-        path = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Personal",
+        path = vault,
       },
     },
     frontmatter = {

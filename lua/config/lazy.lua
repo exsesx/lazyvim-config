@@ -29,6 +29,7 @@ require("lazy").setup({
   concurrency = 16,
   checker = { enabled = false, notify = false },
   change_detection = {
+    enabled = false,
     notify = false,
   },
   performance = {
@@ -37,10 +38,12 @@ require("lazy").setup({
         "gzip",
         -- "matchit",
         -- "matchparen",
-        "netrwPlugin",
+        "rplugin",
+        "spellfile",
         "tarPlugin",
+        "tohtml",
         "tutor",
-        "zipPlugin",
+        "zip",
       },
     },
   },

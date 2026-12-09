@@ -4,9 +4,110 @@
 
 -- Use the plugin instead of Neovim's bundled Catppuccin theme.
 local colorscheme = "catppuccin-nvim"
+local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+
+local jj_cache = {}
+local jj_inflight = {}
+local jj_template =
+  'change_id.shortest(4) ++ if(bookmarks, " " ++ bookmarks.join(",")) ++ if(empty, "", "*")'
+
+local function refresh_jj(root)
+  if not root or jj_inflight[root] or vim.fn.executable("jj") ~= 1 then
+    return
+  end
+
+  jj_inflight[root] = true
+  vim.system(
+    { "jj", "--ignore-working-copy", "log", "-r", "@", "--no-graph", "-T", jj_template },
+    { cwd = root, text = true },
+    vim.schedule_wrap(function(result)
+      jj_inflight[root] = nil
+      local label = ""
+      if result.code == 0 then
+        local out = vim.trim(result.stdout or "")
+        if out ~= "" then
+          label = "󱗆 " .. out
+        end
+      end
+      if jj_cache[root] ~= label then
+        jj_cache[root] = label
+        vim.cmd.redrawstatus()
+      end
+    end)
+  )
+end
+
+local function jj_label()
+  local root = vim.b.jj_root
+  if root == nil then
+    root = vim.fs.root(0, ".jj") or false
+    vim.b.jj_root = root
+  end
+  if not root then
+    return ""
+  end
+  if jj_cache[root] == nil then
+    refresh_jj(root)
+    return ""
+  end
+  return jj_cache[root]
+end
+
+vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "DirChanged", "BufWritePost" }, {
+  group = vim.api.nvim_create_augroup("NvimJjStatus", { clear = true }),
+  callback = function(args)
+    if args.event == "DirChanged" then
+      vim.b[args.buf].jj_root = nil
+    end
+    local root = vim.b[args.buf].jj_root
+    if root == nil then
+      root = vim.fs.root(args.buf, ".jj") or false
+      vim.b[args.buf].jj_root = root
+    end
+    if root then
+      refresh_jj(root)
+    end
+  end,
+})
+
+local function is_wide()
+  return vim.o.columns >= 100
+end
+
+local function is_medium()
+  return vim.o.columns >= 75
+end
+
+local function wrap_cond(component, predicate)
+  if type(component) == "string" then
+    return { component, cond = predicate }
+  end
+  if type(component) == "function" then
+    return { component, cond = predicate }
+  end
+  if type(component) == "table" then
+    local prev = component.cond
+    component.cond = function(...)
+      if not predicate() then
+        return false
+      end
+      return prev == nil or prev(...)
+    end
+  end
+  return component
+end
 
 return {
   { "folke/tokyonight.nvim", enabled = false },
+
+  {
+    "nvim-treesitter/nvim-treesitter-context",
+    optional = true,
+    opts = {
+      max_lines = 2,
+      min_window_height = 20,
+    },
+  },
 
   {
     "nvim-lualine/lualine.nvim",
@@ -21,35 +122,90 @@ return {
         lualine_a = {
           {
             "mode",
+            fmt = function(str)
+              return vim.o.columns < 90 and str:sub(1, 1) or str
+            end,
             separator = { left = "" },
             padding = { left = 0, right = 1 },
+          },
+        },
+        lualine_b = {
+          {
+            jj_label,
+            fmt = function(str)
+              if vim.o.columns < 75 then
+                -- Keep only the icon + short change ID on very narrow panes.
+                return str:match("^(%S+%s+%S+)") or str
+              end
+              return str
+            end,
+            cond = function()
+              return jj_label() ~= ""
+            end,
+          },
+          {
+            "branch",
+            fmt = function(str)
+              if vim.o.columns < 90 and #str > 16 then
+                return str:sub(1, 15) .. "…"
+              end
+              return str
+            end,
+            cond = function()
+              return jj_label() == ""
+            end,
           },
         },
         -- https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/plugins/ui.lua#L129
         lualine_y = {
           {
-            "filetype",
-            colored = true,
-            icon_only = true,
-            separator = "",
-            padding = { left = 1, right = 0 },
-            icon = { align = "left" },
+            function()
+              local count = #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, {})
+              if count == 0 then
+                return ""
+              end
+              return string.format("MC %d%s", count + 1, vim.o.follow and "=" or "")
+            end,
+            cond = function()
+              return #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, {}) > 0
+            end,
           },
-          { "filename" },
-          { "progress" },
+          {
+            function()
+              return "󰐃"
+            end,
+            cond = function()
+              return vim.wo.winpinned
+            end,
+          },
+          {
+            "progress",
+            cond = is_wide,
+          },
         },
         lualine_z = {
           {
             "location",
+            cond = is_medium,
             separator = { right = "" },
             padding = { left = 1, right = 0 },
           },
         },
       })
 
-      -- Remove the final lualine_c component to save space.
-      if #opts.sections.lualine_c > 0 then
+      -- Hide root_dir on narrow panes and drop the trailing trouble symbol component.
+      if opts.sections.lualine_c and #opts.sections.lualine_c > 0 then
+        opts.sections.lualine_c[1] = wrap_cond(opts.sections.lualine_c[1], is_wide)
         table.remove(opts.sections.lualine_c, #opts.sections.lualine_c)
+      end
+
+      -- Hide git diff counts on narrow panes to preserve filename & diagnostics space.
+      if opts.sections.lualine_x then
+        for i, comp in ipairs(opts.sections.lualine_x) do
+          if comp == "diff" or (type(comp) == "table" and comp[1] == "diff") then
+            opts.sections.lualine_x[i] = wrap_cond(comp, is_wide)
+          end
+        end
       end
 
       -- Replace "neo-tree" string extension with custom table to apply separators
@@ -103,6 +259,7 @@ return {
     name = "catppuccin",
     opts = {
       flavour = "auto",
+      auto_integrations = false,
       background = {
         dark = "mocha",
         light = "latte",
@@ -158,16 +315,31 @@ return {
         },
       },
       integrations = {
-        neogit = true,
-        diffview = true,
-        harpoon = true,
-        nvim_surround = true,
         blink_cmp = {
           style = "bordered",
         },
+        dadbod_ui = true,
+        dap = true,
+        dap_ui = true,
+        diffview = true,
+        flash = true,
+        gitsigns = true,
+        grug_far = true,
+        harpoon = true,
+        lsp_trouble = true,
+        mason = true,
+        mini = true,
+        neogit = true,
+        neotest = true,
+        neotree = true,
+        noice = true,
+        nvim_surround = true,
+        render_markdown = true,
         snacks = {
           enabled = true,
         },
+        treesitter_context = true,
+        which_key = true,
       },
       ---@type CtpHighlightOverrideFn
       custom_highlights = function(colors)

@@ -24,9 +24,37 @@ return {
       end,
       desc = "Find Git Branches",
     },
+    {
+      "<leader>gj",
+      function()
+        local root = vim.fs.root(0, ".jj")
+        if not root then
+          vim.notify("Not in a Jujutsu (.jj) workspace", vim.log.levels.WARN)
+          return
+        end
+
+        if vim.fn.executable("jjui") == 1 then
+          Snacks.terminal("jjui", { cwd = root, win = { style = "float" } })
+          return
+        end
+
+        Snacks.terminal({ "jj", "log" }, {
+          cwd = root,
+          auto_close = false,
+          win = { style = "float" },
+        })
+      end,
+      desc = "Jujutsu (jjui / jj log)",
+    },
   },
   ---@type snacks.Config
   opts = {
+    image = {
+      enabled = true,
+      math = {
+        enabled = false,
+      },
+    },
     indent = {
       enabled = true,
       scope = {
@@ -135,6 +163,9 @@ return {
       },
       layout = {
         fullscreen = false,
+        preset = function()
+          return vim.o.columns >= 120 and "default" or "vertical"
+        end,
       },
       sources = {
         explorer = {
