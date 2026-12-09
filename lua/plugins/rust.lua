@@ -1,15 +1,13 @@
 return {
   {
     "mrcjkb/rustaceanvim",
-    opts = function()
-      vim.g.rustaceanvim = {
-        tools = {
-          float_win_config = {
-            border = "rounded",
-          },
+    opts = {
+      tools = {
+        float_win_config = {
+          border = "rounded",
         },
-      }
-    end,
+      },
+    },
   },
   {
     "saecki/crates.nvim",

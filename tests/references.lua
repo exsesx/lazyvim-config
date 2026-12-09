@@ -54,6 +54,20 @@ return function(t)
       vim.fn.setreg("+", literal)
       t.keys(" xo")
       t.equal(vim.api.nvim_buf_get_name(0), literal)
+
+      -- Supports trimmed whitespace, path:line:col, and file:// URIs with #L fragments.
+      t.buffer()
+      vim.fn.setreg("+", "  " .. path .. ":3:4\n")
+      t.keys(" xo")
+      t.equal(vim.api.nvim_buf_get_name(0), path)
+      t.equal(vim.api.nvim_win_get_cursor(0), { 3, 3 })
+
+      local uri = vim.uri.from_fname(path)
+      t.buffer()
+      vim.fn.setreg("+", uri .. "#L4-L5")
+      t.keys(" xo")
+      t.equal(vim.api.nvim_buf_get_name(0), path)
+      t.equal(vim.fn.line("."), 4)
     end
   )
 

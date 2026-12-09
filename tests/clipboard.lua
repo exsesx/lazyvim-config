@@ -14,6 +14,7 @@ return function(t)
       t.equal(vim.bo[buf].bufhidden, "wipe")
       t.equal(vim.bo[buf].filetype, "lua")
       t.equal(vim.wo[win].diff, true)
+      t.equal(vim.wo[win].wrap, false)
     end
 
     t.equal(sides, { clipboard = { "clip one", "clip two" }, selection = expected })
@@ -36,7 +37,8 @@ return function(t)
       vim.fn.setreg("+", "clip one\r\nclip two\r\n")
       t.keys(scenario[1])
       comparison(source, scenario[2])
-      vim.cmd("tabclose!")
+      t.keys("q")
+      t.equal(#vim.api.nvim_list_tabpages(), 1)
     end
   end)
 

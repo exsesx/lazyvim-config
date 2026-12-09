@@ -53,22 +53,32 @@ return {
     {
       "<leader>gdf",
       function()
-        local user_input = vim.fn.input("Files to Open: ")
+        vim.ui.input({ prompt = "Diffview file history: ", completion = "file" }, function(input)
+          if not input then
+            return
+          end
 
-        if user_input == "" then
-          return
-        end
+          local target = vim.trim(input)
+          if target == "" then
+            return
+          end
 
-        vim.cmd("DiffviewFileHistory " .. user_input)
+          vim.cmd("DiffviewFileHistory " .. target)
+        end)
       end,
       desc = "Diffview File History",
     },
     {
       "<leader>gdo",
       function()
-        local user_input = vim.fn.input("Revision to Open: ")
+        vim.ui.input({ prompt = "Diffview revision: " }, function(input)
+          if not input then
+            return
+          end
 
-        vim.cmd("DiffviewOpen " .. user_input)
+          local rev = vim.trim(input)
+          vim.cmd(rev == "" and "DiffviewOpen" or ("DiffviewOpen " .. rev))
+        end)
       end,
       desc = "Diffview Open",
     },

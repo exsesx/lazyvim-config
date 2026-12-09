@@ -8,9 +8,11 @@ local function create_scratch_buffer(lines, name, ft)
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].swapfile = false
+  vim.opt_local.wrap = false
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = ft or ""
   vim.api.nvim_buf_set_name(buf, ("DiffClipboard: %s [%d]"):format(name, buf))
+  vim.keymap.set("n", "q", "<Cmd>tabclose<CR>", { buffer = buf, desc = "Close DiffClipboard" })
 
   return buf
 end

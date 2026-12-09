@@ -37,16 +37,33 @@ local function exists(path)
 end
 
 map("n", "<leader>xo", function()
-  local input = vim.fn.getreg("+")
+  local input = vim.trim(vim.fn.getreg("+"))
   if input == "" then
     vim.notify("Clipboard is empty", vim.log.levels.ERROR)
 
     return
   end
 
-  local path, line = input, nil
-  if not exists(input) then
-    path, line = input:match("^(.+):L?(%d+)%-%d+$")
+  local path, line, col = input, nil, nil
+  if input:match("^file://") then
+    local uri_base, fragment = input:match("^([^#]+)#(.*)$")
+    if uri_base then
+      line = fragment:match("^L?(%d+)%-L?%d+$") or fragment:match("^L?(%d+)$")
+      if not line then
+        vim.notify("Invalid file or directory: " .. input, vim.log.levels.ERROR)
+        return
+      end
+    else
+      uri_base = input
+    end
+
+    local ok_uri, decoded = pcall(vim.uri.to_fname, uri_base)
+    path = ok_uri and decoded or nil
+  elseif not exists(input) then
+    path, line, col = input:match("^(.+):(%d+):(%d+)$")
+    if not path then
+      path, line = input:match("^(.+):L?(%d+)%-L?%d+$")
+    end
     if not path then
       path, line = input:match("^(.+):L?(%d+)$")
     end
@@ -66,7 +83,12 @@ map("n", "<leader>xo", function()
   end
 
   if line then
-    local target = math.max(1, math.min(tonumber(line), vim.api.nvim_buf_line_count(0)))
-    vim.api.nvim_win_set_cursor(0, { target, 0 })
+    local target_line = math.max(1, math.min(tonumber(line), vim.api.nvim_buf_line_count(0)))
+    local target_col = 0
+    if col then
+      local line_text = vim.api.nvim_buf_get_lines(0, target_line - 1, target_line, false)[1] or ""
+      target_col = math.max(0, math.min(tonumber(col) - 1, math.max(#line_text - 1, 0)))
+    end
+    vim.api.nvim_win_set_cursor(0, { target_line, target_col })
   end
 end, { desc = "Go to location in clipboard" })
