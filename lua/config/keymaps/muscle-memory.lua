@@ -4,19 +4,21 @@ local map = vim.keymap.set
 local del = vim.keymap.del
 
 del("n", "<leader>l")
-map("n", "<leader>ll", ":Lazy<CR>", { desc = "Lazy" })
-map("n", "<leader>le", ":LazyExtras<CR>", { desc = "Lazy Extras" })
+map("n", "<leader>ll", "<Cmd>Lazy<CR>", { desc = "Lazy" })
+map("n", "<leader>le", "<Cmd>LazyExtras<CR>", { desc = "Lazy Extras" })
 
 -- From Primeagen and https://vineeth.io/posts/neovim-setup
-map(
-  "n",
-  "J",
-  ":let p=getpos('.')<bar>join<bar>call setpos('.', p)<cr>",
-  { desc = "Join lines and keep cursor position", silent = true }
-)
+map("n", "J", function()
+  local pos = vim.api.nvim_win_get_cursor(0)
+  local prefix = vim.v.count > 0 and tostring(vim.v.count) or ""
+  vim.cmd.normal({ args = { prefix .. "J" }, bang = true })
+  local row = math.min(pos[1], vim.api.nvim_buf_line_count(0))
+  local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+  local col = math.min(pos[2], math.max(#line - 1, 0))
+  vim.api.nvim_win_set_cursor(0, { row, col })
+end, { desc = "Join lines and keep cursor position", silent = true })
 map("n", "n", "nzzzv", { desc = "Next search result and center" })
 map("n", "N", "Nzzzv", { desc = "Previous search result and center" })
-map("n", "Q", "<nop>", { desc = "Disable Ex mode" })
 
 -- NOTE: Interesting stuff https://www.reddit.com/r/neovim/comments/1h7f0bz/share_your_coolest_keymap/
 map("n", "yc", "yygccp", { desc = "Duplicate a line and comment out the first line", remap = true })

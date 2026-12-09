@@ -5,7 +5,8 @@ is manual by default: `<leader>cf` or `<leader>lf`, including visual selections.
 
 ## Requirements
 
-- Neovim 0.12 or newer. The config uses 0.12 options and its bundled undo tree.
+- Neovim 0.13 or newer. The config uses 0.13 native multicursor, `scrolloffpad`,
+  `autoread` filesystem watchers, `vim.lsp.foldtext`, and the bundled undo tree.
 - Git and network access on the first launch. `lua/config/lazy.lua` bootstraps
   lazy.nvim, which installs LazyVim and the configured plugins.
 - The tools required by the enabled languages in `lazyvim.json`. Mason handles
@@ -25,8 +26,9 @@ is manual by default: `<leader>cf` or `<leader>lf`, including visual selections.
 `lua/config/options.lua` holds editor preferences. `lua/config/keymaps.lua` loads
 shared shortcuts, then selects the terminal or VS Code mappings explicitly.
 Ordinary editing shortcuts stay under `lua/config/keymaps/`; plugin shortcuts
-belong in their specs under `lua/plugins/`. Multicursor installs its shortcuts
-after LazyVim's defaults so its Escape behavior is retained.
+belong in their specs under `lua/plugins/`. Native multicursor helpers live in
+`lua/config/keymaps/multicursor.lua` and load after LazyVim's defaults so
+Escape clears active cursors before falling back.
 
 Language extras live in `lazyvim.json`. Local language extensions, including
 Swift, live in `lua/plugins/`. Clipboard references keep their copy/open rules in

@@ -26,12 +26,18 @@ return function(t)
       end,
     })
     load_host(false)
-    t.equal(vim.fn.maparg("<leader>ll", "n"), ":Lazy<CR>")
+    t.equal(vim.fn.maparg("<leader>ll", "n"), "<Cmd>Lazy<CR>")
+    t.equal(vim.fn.maparg("<leader>le", "n"), "<Cmd>LazyExtras<CR>")
     t.equal(vim.fn.maparg("<leader>lf", "n"), " cf")
     t.equal(vim.fn.maparg("<leader>lf", "v"), " cf")
     assert(vim.fn.maparg("<leader>xa", "n", false, true).callback)
     assert(vim.fn.maparg("<leader>uu", "n", false, true).callback)
     t.equal(vim.fn.maparg("<leader>ghc", "n"), ":DiffClipboard<CR>")
+    t.equal(vim.fn.maparg("Q", "n"), "")
+    t.equal(vim.fn.maparg("<leader>mt", "n"), "Q")
+    t.equal(vim.fn.maparg("<leader>qr", "n"), "<Cmd>restart<CR>")
+    assert(vim.fn.maparg("<leader>wp", "n", false, true).callback)
+    assert(vim.fn.maparg("<leader>bc", "n", false, true).callback)
     t.equal(package.loaded["config.keymaps.vscode"], nil)
     t.equal(vim.fn.maparg("<leader>gn", "n"), "")
     t.equal(vim.fn.maparg("-", "n"), "")
@@ -56,6 +62,16 @@ return function(t)
     -- Shared text-editing shortcuts also load in VS Code.
     t.equal(vim.fn.maparg("gh", "n"), "^")
     t.equal(vim.fn.maparg("<leader>d", "x"), '"_d')
+
+    -- J preserves cursor position and supports counts without touching command history.
+    t.buffer({ "alpha", "beta", "gamma", "delta" })
+    vim.api.nvim_win_set_cursor(0, { 1, 2 })
+    local last_cmd = vim.fn.histget(":", -1)
+    t.keys("3J")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "alpha beta gamma", "delta" })
+    t.equal(vim.api.nvim_win_get_cursor(0), { 1, 2 })
+    t.equal(vim.fn.histget(":", -1), last_cmd)
+    t.buffer()
 
     t.keys(" ghc")
     t.equal(actions[#actions][1], "workbench.files.action.compareWithClipboard")
@@ -112,73 +128,94 @@ return function(t)
     t.equal(opened, { { "Oil", "" }, { "Oil", "" }, { "Neogit", "kind=tab" } })
   end)
 
-  t.test("Multicursor owns its mappings after setup and after LazyVim defaults", function()
-    for _, already_loaded in ipairs({ false, true }) do
-      clear_maps()
-      local enabled, cursors = false, false
-      local calls = {}
-      local setup = false
-      local mc = setmetatable({}, {
-        __index = function(_, name)
-          return function(value)
-            assert(setup, "Mapping invoked before multicursor setup")
-            calls[#calls + 1] = { name, value }
-          end
-        end,
-      })
-      mc.setup = function()
-        setup = true
-      end
-      mc.cursorsEnabled = function()
-        return enabled
-      end
-      mc.hasCursors = function()
-        return cursors
-      end
-      t.stub(package.loaded, "multicursor-nvim", mc)
-      t.stub(package.loaded, "config.keymaps", already_loaded and true or nil)
-      t.stub(_G, "LazyVim", {
-        cmp = {
-          actions = {
-            snippet_stop = function()
-              calls[#calls + 1] = { "snippet_stop" }
-            end,
-          },
+  t.test("Native 0.13 multicursor helpers add, skip, edit, clear, and restore cursors", function()
+    clear_maps()
+    local snippet_stops = 0
+    t.stub(_G, "LazyVim", {
+      cmp = {
+        actions = {
+          snippet_stop = function()
+            snippet_stops = snippet_stops + 1
+          end,
         },
-      })
-      local spec = dofile("lua/plugins/multicursor.lua")[1]
-      t.equal(spec.event, "VeryLazy")
-      spec.config()
+      },
+    })
+    dofile("lua/config/keymaps/multicursor.lua")
 
-      if not already_loaded then
-        vim.keymap.set("n", "<Esc>", "<Nop>", { desc = "Default Escape" })
-        vim.api.nvim_exec_autocmds("User", { pattern = "LazyVimKeymaps" })
-      end
-
-      t.keys("<M-up><M-down><C-n><C-x><C-p> mn mp")
-      t.equal(calls, {
-        { "lineAddCursor", -1 },
-        { "lineAddCursor", 1 },
-        { "matchAddCursor", 1 },
-        { "matchSkipCursor", 1 },
-        { "matchAddCursor", -1 },
-        { "nextCursor" },
-        { "prevCursor" },
-      })
-      t.equal(vim.fn.maparg("<leader>mn", "n", false, true).desc, "Next Cursor")
-      t.equal(vim.fn.maparg("<leader>mp", "n", false, true).desc, "Previous Cursor")
-
-      t.keys("<Esc>")
-      t.equal(calls[#calls], { "enableCursors" })
-      enabled, cursors = true, true
-      t.keys("<Esc>")
-      t.equal(calls[#calls], { "clearCursors" })
-      cursors = false
-      t.keys("<Esc>")
-      t.equal(calls[#calls], { "snippet_stop" })
-      t.equal(vim.fn.mode(), "n")
-      vim.keymap.del("n", "<Esc>")
+    local ns = vim.api.nvim_create_namespace("nvim.multicursor")
+    local function mark_count()
+      return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})
     end
+
+    -- Add cursors vertically with <M-down>/<M-up> and edit simultaneously.
+    t.buffer({ "alpha", "beta", "gamma" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    t.keys("<M-down><M-down>")
+    t.equal(mark_count(), 2)
+    t.keys("I> <Esc>")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "> alpha", "> beta", "> gamma" })
+
+    -- <Esc> clears active cursors and resets follow mode without invoking snippet_stop.
+    vim.o.follow = true
+    t.keys("<Esc>")
+    t.equal(mark_count(), 0)
+    t.equal(vim.o.follow, false)
+    t.equal(snippet_stops, 0)
+
+    -- gQ restores cleared native multicursors, then a second <Esc> hits the fallback.
+    t.keys("gQ")
+    t.equal(mark_count(), 2)
+    t.keys("<Esc><Esc>")
+    t.equal(mark_count(), 0)
+    t.equal(snippet_stops, 1)
+
+    -- <C-n> adds matching word cursors and <C-x> skips the current match.
+    t.buffer({ "foo one", "foo two", "foo three", "foo four" })
+    vim.api.nvim_win_set_cursor(0, { 1, 1 })
+    t.keys("<C-n><C-x>")
+    t.equal(mark_count(), 1)
+    t.equal(vim.api.nvim_win_get_cursor(0), { 3, 0 })
+    t.keys("ciwbar<Esc>")
+    t.equal(
+      vim.api.nvim_buf_get_lines(0, 0, -1, false),
+      { "bar one", "foo two", "bar three", "foo four" }
+    )
+    t.keys("<Esc>")
+
+    -- g<C-n> places cursors on every match in the buffer.
+    t.buffer({ "hit a", "miss", "hit b", "hit c" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    t.keys("g<C-n>")
+    t.equal(mark_count(), 2)
+    t.keys("ciwOK<Esc>")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "OK a", "miss", "OK b", "OK c" })
+    t.keys("<Esc>")
+    vim.keymap.del("n", "<Esc>")
+  end)
+
+  t.test("0.13 window pin and buffer-local directory shortcuts work cleanly", function()
+    clear_maps()
+    vim.keymap.set("v", "<leader>de", "<Nop>")
+    dofile("lua/config/keymaps/other.lua")
+
+    t.equal(vim.wo.winpinned, false)
+    t.keys(" wp")
+    t.equal(vim.wo.winpinned, true)
+    t.keys(" wp")
+    t.equal(vim.wo.winpinned, false)
+
+    local dir = t.temp .. "/bcd-test"
+    vim.fn.mkdir(dir, "p")
+    local file = dir .. "/sample.txt"
+    vim.fn.writefile({ "hello" }, file)
+    vim.cmd.edit(vim.fn.fnameescape(file))
+
+    local buf = vim.api.nvim_get_current_buf()
+    t.equal(vim.fn.haslocaldir(-1, 0), 0)
+    t.keys(" bc")
+    t.equal(vim.fn.getcwd(-1, -1, buf), dir)
+    t.keys(" bC")
+    t.equal(vim.fn.haslocaldir(-1, 0), 0)
   end)
 
   t.test("Undo shortcut loads and opens Neovim's bundled undotree", function()

@@ -14,21 +14,21 @@ vim.api.nvim_create_autocmd("BufEnter", {
   end,
 })
 
--- NOTE: Colorschemes by sainnhe are not fully transparent
-vim.api.nvim_create_autocmd("ColorScheme", {
-  pattern = { "everforest", "edge", "sonokai", "gruvbox-material" },
-  callback = function()
-    vim.notify(vim.g.colors_name .. " colorscheme activated (transparency)")
-
-    vim.api.nvim_set_hl(0, "NormalFloat", { bg = "NONE" })
-    vim.api.nvim_set_hl(0, "FloatBorder", { bg = "NONE" })
-  end,
-})
-
 -- Disable bashls diagnostics for .env files.
 vim.api.nvim_create_autocmd("BufEnter", {
   pattern = { ".env", ".env.*" },
   callback = function(args)
     vim.diagnostic.enable(false, { bufnr = args.buf })
+  end,
+})
+
+-- Defer built-in 0.12+/0.13 LSP features until the first LSP client attaches
+-- so `vim.lsp` is not eagerly loaded during startup.
+vim.api.nvim_create_autocmd("LspAttach", {
+  once = true,
+  callback = function()
+    vim.lsp.document_color.enable(true, { style = "virtual" })
+    vim.lsp.linked_editing_range.enable()
+    vim.o.foldtext = vim.lsp.foldtext
   end,
 })

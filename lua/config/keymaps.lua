@@ -6,6 +6,7 @@ if vim.g.vscode then
 else
   require("config.keymaps.copy-utils")
   require("config.keymaps.git")
+  require("config.keymaps.multicursor")
   require("config.keymaps.other")
   require("config.keymaps.treesitter")
   require("config.keymaps.undotree")

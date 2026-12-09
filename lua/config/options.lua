@@ -2,10 +2,20 @@
 -- Default options that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/options.lua
 -- Add any additional options here
 
-vim.g.loaded_netrwPlugin = 1
-vim.g.loaded_netrw = 1
+-- Disable unused legacy remote plugin providers.
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_ruby_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_node_provider = 0
 
 vim.opt.scrolloff = 10
+vim.opt.scrolloffpad = 1
+
+-- Auto-reload files changed on disk via 0.13 native OS filesystem watchers.
+vim.opt.autoread = true
+
+-- Recognize Jujutsu (.jj) workspaces alongside Git for LazyVim/Snacks root detection.
+vim.g.root_spec = { "lsp", { ".jj", ".git", "lua" }, "cwd" }
 
 -- hide invisible characters (tabs, etc.)
 vim.opt.list = false
@@ -18,13 +28,10 @@ vim.opt.listchars = {
   nbsp = "○", -- Non-breaking space
 }
 
--- 0.12 built-in LSP features
-vim.lsp.document_color.enable(true, { style = "virtual" })
-vim.lsp.linked_editing_range.enable()
-
--- disable popup/float transparency
+-- disable popup/float transparency and standardize float borders
 vim.opt.pumblend = 0
 vim.o.winblend = 0
+vim.o.winborder = "rounded"
 
 -- add border to diagnostic window
 vim.diagnostic.config({
@@ -39,23 +46,34 @@ vim.opt.shortmess:append("c")
 vim.opt.wrap = true
 
 vim.opt.cursorline = false
+vim.opt.guicursor = {
+  "n-v-c-sm:block",
+  "i-ci-ve:ver25",
+  "r-cr-o:hor20",
+  "t:block-TermCursor",
+  "a:blinkwait700-blinkoff400-blinkon250",
+}
 
 vim.g.autoformat = false
 
 vim.g.snacks_animate = false
 
 vim.opt.diffopt:append("inline:word")
+vim.opt.jumpoptions = "stack,view"
+vim.o.inccommand = "split"
 
 vim.opt.swapfile = false
 vim.opt.spell = false
 
 vim.opt.laststatus = 3
+vim.opt.cmdheight = 0
 
 -- in cmp, instead of inline suggestions
 vim.g.ai_cmp = false
 
--- PERF: reduce the number of redraws
+-- PERF: reduce the number of redraws and cap legacy regex syntax on minified lines
 vim.opt.relativenumber = false
+vim.opt.synmaxcol = 300
 
 -- Zig
 vim.g.zig_fmt_autosave = 0
