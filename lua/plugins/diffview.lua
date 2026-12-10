@@ -6,7 +6,23 @@ return {
   opts = function()
     local actions = require("diffview.actions")
 
+    -- Stack the diff and move the file panel below it when side-by-side panes would be too narrow.
+    local layout = vim.o.columns < 100 and "diff2_vertical" or "diff2_horizontal"
+
     return {
+      view = {
+        default = { layout = layout },
+        file_history = { layout = layout },
+      },
+      file_panel = {
+        win_config = function()
+          if vim.o.columns < 100 then
+            return { position = "bottom", height = 8 }
+          end
+
+          return { position = "left", width = 35 }
+        end,
+      },
       hooks = {
         diff_buf_read = function()
           vim.opt_local.wrap = false

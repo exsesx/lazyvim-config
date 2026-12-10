@@ -19,6 +19,7 @@ return {
     end
 
     vim.api.nvim_create_autocmd("ColorScheme", {
+      group = vim.api.nvim_create_augroup("VisualWhitespaceHighlight", { clear = true }),
       pattern = "*",
       callback = on_colorscheme_change,
     })

@@ -1,5 +1,15 @@
 ---@module "snacks"
 
+-- Cool ASCII project: https://itoa.hex.dance/
+-- ASCII Art: https://patorjk.com/software/taag/#p=testall&c=lua&f=Doh&t=Neovim
+local header = [[
+███╗   ██╗███████╗ ██████╗ ██╗   ██╗██╗███╗   ███╗
+████╗  ██║██╔════╝██╔═══██╗██║   ██║██║████╗ ████║
+██╔██╗ ██║█████╗  ██║   ██║██║   ██║██║██╔████╔██║
+██║╚██╗██║██╔══╝  ██║   ██║╚██╗ ██╔╝██║██║╚██╔╝██║
+██║ ╚████║███████╗╚██████╔╝ ╚████╔╝ ██║██║ ╚═╝ ██║
+╚═╝  ╚═══╝╚══════╝ ╚═════╝   ╚═══╝  ╚═╝╚═╝     ╚═╝]]
+
 return {
   "snacks.nvim",
   keys = {
@@ -72,17 +82,14 @@ return {
       },
     },
     scroll = { enabled = false },
+    notifier = {
+      -- The default max of 40% cuts notifications to a few words on narrow panes.
+      width = { max = math.max(math.floor(vim.o.columns * 0.4), math.min(48, vim.o.columns - 4)) },
+    },
     dashboard = {
+      width = math.min(60, vim.o.columns - 4),
       preset = {
-        -- Cool ASCII project: https://itoa.hex.dance/
-        -- ASCII Art: https://patorjk.com/software/taag/#p=testall&c=lua&f=Doh&t=Neovim
-        header = [[
-███╗   ██╗███████╗ ██████╗ ██╗   ██╗██╗███╗   ███╗
-████╗  ██║██╔════╝██╔═══██╗██║   ██║██║████╗ ████║
-██╔██╗ ██║█████╗  ██║   ██║██║   ██║██║██╔████╔██║
-██║╚██╗██║██╔══╝  ██║   ██║╚██╗ ██╔╝██║██║╚██╔╝██║
-██║ ╚████║███████╗╚██████╔╝ ╚████╔╝ ██║██║ ╚═╝ ██║
-╚═╝  ╚═══╝╚══════╝ ╚═════╝   ╚═══╝  ╚═╝╚═╝     ╚═╝]],
+        header = vim.o.columns < 56 and "NEOVIM" or header,
       },
     },
     scratch = {
@@ -163,29 +170,6 @@ return {
       },
       layout = {
         fullscreen = false,
-        preset = function()
-          return vim.o.columns >= 120 and "default" or "vertical"
-        end,
-      },
-      sources = {
-        explorer = {
-          win = {
-            input = {
-              keys = {
-                ["<Esc>"] = { "", desc = "skip", mode = { "n" } },
-              },
-            },
-            list = {
-              keys = {
-                ["<Esc>"] = { "", desc = "skip" },
-              },
-            },
-          },
-          layout = {
-            cycle = false,
-            fullscreen = false,
-          },
-        },
       },
       formatters = {
         file = {
@@ -207,6 +191,7 @@ return {
       notification = {
         wo = {
           winblend = 0,
+          wrap = true,
         },
       },
     },

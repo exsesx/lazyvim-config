@@ -23,8 +23,13 @@ return {
   {
     "theHamsta/nvim-dap-virtual-text",
     optional = true,
-    opts = {
-      virt_text_win_col = 80,
-    },
+    opts = function()
+      -- Column 80 is off-screen in narrow panes; fall back to the end of the line there.
+      if vim.o.columns < 100 then
+        return { virt_text_pos = "eol" }
+      end
+
+      return { virt_text_win_col = 80 }
+    end,
   },
 }

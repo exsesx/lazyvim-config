@@ -95,6 +95,8 @@ return {
         documentation = {
           window = {
             border = "rounded",
+            -- Below this width, open the docs under the menu instead of squeezing them beside it.
+            desired_min_width = 30,
           },
         },
       },

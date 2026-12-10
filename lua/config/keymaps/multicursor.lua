@@ -196,9 +196,33 @@ map({ "n", "x" }, "<C-n>", function()
   match_step(1, true)
 end, { desc = "Add matching cursor" })
 
+-- <C-x> skips a match while cursors exist and otherwise decrements through dial.nvim.
+-- lua/plugins/keys.lua removes dial's own lazy <C-x> so loading dial cannot replace this map.
+local function decrement()
+  local count = vim.v.count > 0 and tostring(vim.v.count) or ""
+  local ok, dial = pcall(require, "dial.map")
+  if not ok then
+    vim.api.nvim_feedkeys(count .. vim.keycode("<C-x>"), "ni", false)
+
+    return
+  end
+
+  local mode = vim.fn.mode()
+  local visual = mode == "v" or mode == "V" or mode == "\22"
+  local group = (vim.g.dials_by_ft or {})[vim.bo.filetype] or "default"
+  local keys = visual and dial.dec_visual(group) or dial.dec_normal(group)
+  vim.api.nvim_feedkeys(count .. vim.keycode(keys), "ni", false)
+end
+
 map({ "n", "x" }, "<C-x>", function()
-  match_step(1, false)
-end, { desc = "Skip matching cursor" })
+  if has_cursors() then
+    match_step(1, false)
+
+    return
+  end
+
+  decrement()
+end, { desc = "Skip matching cursor or decrement" })
 
 map({ "n", "x" }, "<C-p>", function()
   match_step(-1, true)

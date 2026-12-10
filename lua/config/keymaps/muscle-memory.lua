@@ -3,7 +3,8 @@
 local map = vim.keymap.set
 local del = vim.keymap.del
 
-del("n", "<leader>l")
+-- LazyVim's plain <leader>l map would make <leader>ll and <leader>le wait for timeoutlen.
+pcall(del, "n", "<leader>l")
 map("n", "<leader>ll", "<Cmd>Lazy<CR>", { desc = "Lazy" })
 map("n", "<leader>le", "<Cmd>LazyExtras<CR>", { desc = "Lazy Extras" })
 
@@ -17,8 +18,18 @@ map("n", "J", function()
   local col = math.min(pos[2], math.max(#line - 1, 0))
   vim.api.nvim_win_set_cursor(0, { row, col })
 end, { desc = "Join lines and keep cursor position", silent = true })
-map("n", "n", "nzzzv", { desc = "Next search result and center" })
-map("n", "N", "Nzzzv", { desc = "Previous search result and center" })
+map(
+  "n",
+  "n",
+  "'Nn'[v:searchforward].'zzzv'",
+  { expr = true, desc = "Next search result and center" }
+)
+map(
+  "n",
+  "N",
+  "'nN'[v:searchforward].'zzzv'",
+  { expr = true, desc = "Previous search result and center" }
+)
 
 -- NOTE: Interesting stuff https://www.reddit.com/r/neovim/comments/1h7f0bz/share_your_coolest_keymap/
 map("n", "yc", "yygccp", { desc = "Duplicate a line and comment out the first line", remap = true })
@@ -33,9 +44,8 @@ map("n", "[p", "[p`[=`]", { desc = "Paste before and format" })
 map("x", "]p", "p`[=`]`[", { desc = "Replace selection and format" })
 map("x", "[p", "P`[=`]`[", { desc = "Replace selection and format" })
 
--- Replace selection and format without overwriting the clipboard
-map("x", "<leader>p", '"_dP`[=`]`[', { desc = "Replace selection and format" })
-map("x", "<leader>P", '"_dP`[=`]`[', { desc = "Replace selection and format" })
+-- Replace selection and format without overwriting the clipboard (visual P keeps the register)
+map("x", "<leader>p", "P`[=`]`[", { desc = "Replace selection and format" })
 
 -- Delete visual selection without overwriting the clipboard
 map("x", "<leader>d", '"_d', { desc = "Delete selection" })

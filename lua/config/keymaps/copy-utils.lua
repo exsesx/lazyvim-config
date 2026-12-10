@@ -27,7 +27,7 @@ for _, reference in ipairs({
     copy_reference(reference.absolute, false)
   end, { desc = "Copy " .. reference.label .. " and line number to clipboard" })
 
-  map("v", reference.key, function()
+  map("x", reference.key, function()
     copy_reference(reference.absolute, true)
   end, { desc = "Copy " .. reference.label .. " with line range to clipboard" })
 end

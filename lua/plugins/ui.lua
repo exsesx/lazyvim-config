@@ -56,6 +56,11 @@ end
 vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "DirChanged", "BufWritePost" }, {
   group = vim.api.nvim_create_augroup("NvimJjStatus", { clear = true }),
   callback = function(args)
+    -- Skip pickers, previews, floats and terminals: only file buffers show the jj badge.
+    if vim.bo[args.buf].buftype ~= "" then
+      return
+    end
+
     if args.event == "DirChanged" then
       vim.b[args.buf].jj_root = nil
     end
@@ -71,11 +76,11 @@ vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "DirChanged", "BufWrite
 })
 
 local function is_wide()
-  return vim.o.columns >= 100
+  return vim.o.columns >= 80
 end
 
 local function is_medium()
-  return vim.o.columns >= 75
+  return vim.o.columns >= 65
 end
 
 local function wrap_cond(component, predicate)
@@ -180,23 +185,21 @@ return {
           },
           {
             "progress",
-            cond = is_wide,
+            cond = is_medium,
           },
         },
         lualine_z = {
           {
             "location",
-            cond = is_medium,
             separator = { right = "" },
             padding = { left = 1, right = 0 },
           },
         },
       })
 
-      -- Hide root_dir on narrow panes and drop the trailing trouble symbol component.
+      -- Hide root_dir on narrow panes. The trouble symbols component is off via vim.g.trouble_lualine.
       if opts.sections.lualine_c and #opts.sections.lualine_c > 0 then
         opts.sections.lualine_c[1] = wrap_cond(opts.sections.lualine_c[1], is_wide)
-        table.remove(opts.sections.lualine_c, #opts.sections.lualine_c)
       end
 
       -- Hide git diff counts on narrow panes to preserve filename & diagnostics space.
@@ -270,7 +273,9 @@ return {
       -- Phase themes use neutral text and backgrounds. Panels use the terminal
       -- background, so they blend in like the rest. Phase Mocha keeps
       -- Catppuccin's accents; Phase Latte darkens each along its hue to 5:1
-      -- against the background, matching Rex's ANSI colors.
+      -- against the background, matching Rex's ANSI colors. Its neutral ramp
+      -- follows Rex's cool grays (black #4A515D, bright black #636C7A, bright
+      -- white #BEC4CC), with contrast against the background noted per step.
       color_overrides = {
         mocha = {
           text = "#E0E6EC",
@@ -296,7 +301,15 @@ return {
           blue = "#115AE8",
           lavender = "#4C5ACC",
 
-          text = "#252A32",
+          text = "#252A32", -- 12.6:1
+          subtext1 = "#3B414B", -- 9.0:1
+          subtext0 = "#4A515D", -- 7.0:1
+          overlay2 = "#636C7A", -- 4.6:1, comments
+          overlay1 = "#717A87", -- 3.8:1
+          overlay0 = "#808995", -- 3.1:1, non-text and inlay hints
+          surface2 = "#9299A4", -- 2.5:1
+          surface1 = "#A3AAB4", -- 2.0:1, line numbers and separators
+          surface0 = "#BEC4CC", -- 1.5:1, indent guides
           base = "#EEF0F3",
           mantle = "#EEF0F3",
           crust = "#EEF0F3",
@@ -304,9 +317,11 @@ return {
       },
       -- Match Rex's Phase Mocha and Phase Latte selections, keeping syntax colors.
       highlight_overrides = {
-        mocha = {
-          Visual = { bg = "#3A3D43" },
-        },
+        mocha = function(mocha)
+          return {
+            Visual = { bg = mocha.surface0 },
+          }
+        end,
 
         latte = {
           Visual = { bg = "#ADB8C6" },
@@ -344,6 +359,8 @@ return {
       ---@type CtpHighlightOverrideFn
       custom_highlights = function(colors)
         return {
+          -- Use the terminal's Bright Black for secondary cursors.
+          MCursor = { ctermbg = 8, bg_indexed = true },
           VisualNOS = { link = "Visual" },
 
           ["@comment.note"] = { link = "TodoFgNote" },
@@ -355,10 +372,14 @@ return {
           NoiceCmdlineIcon = { fg = colors.sky, style = {} },
 
           -- NOTE: Neogit integration (https://github.com/catppuccin/nvim/blob/c1fcef5d7a6e8dd28392c3b04150b9c42b84a40e/lua/catppuccin/groups/integrations/neogit.lua)
+          -- Catppuccin only sets a background for these, so give them a foreground to keep
+          -- the groups defined; Neogit would otherwise apply its solid default.
           NeogitDiffContext = {
+            fg = colors.text,
             bg = colors.none,
           },
           NeogitDiffContextHighlight = {
+            fg = colors.text,
             bg = colors.none,
           },
           NeogitDiffContextCursor = {

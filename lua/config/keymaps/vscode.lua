@@ -14,7 +14,7 @@ map("n", "]h", function()
   vscode.action("workbench.action.editor.nextChange")
 end, { desc = "Next hunk" })
 
-map({ "n", "v" }, "<leader>ghr", function()
+map({ "n", "x" }, "<leader>ghr", function()
   vscode.action("git.revertSelectedRanges")
 end)
 
@@ -54,7 +54,7 @@ for _, key in ipairs({ "<leader>cf", "<leader>lf" }) do
   end, { desc = "Format Document" })
 
   -- vscode.action supplies the active visual range and restores the selection.
-  map("v", key, function()
+  map("x", key, function()
     vscode.action("editor.action.formatSelection")
   end, { desc = "Format Selection" })
 end
@@ -113,7 +113,7 @@ local actions = {
   { "<leader>:", "workbench.action.showCommands", "Command Palette" },
 
   -- Code
-  { "<leader>ca", "editor.action.quickFix", "Code Action", { "n", "v" } },
+  { "<leader>ca", "editor.action.quickFix", "Code Action", { "n", "x" } },
   { "<leader>co", "editor.action.organizeImports", "Organize Imports" },
   { "<leader>cs", "outline.focus", "Symbols Outline" },
   { "<leader>cS", "references-view.findReferences", "References" },
@@ -141,8 +141,8 @@ local actions = {
   { "<leader>ub", "git.blame.toggleEditorDecoration", "Toggle Git Blame" },
   { "<leader>gB", "issue.openGithubPermalink", "Git Browse (open)" },
   { "<leader>gY", "issue.copyGithubPermalink", "Git Browse (copy)" },
-  { "<leader>ghs", "git.stageSelectedRanges", "Stage Hunk", { "n", "v" } },
-  { "<leader>ghu", "git.unstageSelectedRanges", "Unstage Hunk", { "n", "v" } },
+  { "<leader>ghs", "git.stageSelectedRanges", "Stage Hunk", { "n", "x" } },
+  { "<leader>ghu", "git.unstageSelectedRanges", "Unstage Hunk", { "n", "x" } },
   { "<leader>ghS", "git.stage", "Stage Buffer" },
   { "<leader>ghR", "git.clean", "Reset Buffer" },
   { "<leader>ghc", "workbench.files.action.compareWithClipboard", "Compare with Clipboard" },
@@ -155,7 +155,7 @@ local actions = {
 
   -- AI (Cursor)
   { "<leader>aa", "workbench.action.toggleAuxiliaryBar", "Toggle Agent" },
-  { "<leader>ae", "aipopup.action.modal.generate", "Inline Edit", { "n", "v" } },
+  { "<leader>ae", "aipopup.action.modal.generate", "Inline Edit", { "n", "x" } },
 
   -- Tests (neotest)
   { "<leader>tt", "testing.runCurrentFile", "Run File" },
@@ -242,7 +242,7 @@ for _, reference in ipairs({
   { key = "<leader>xa", absolute = true, label = "absolute file path" },
   { key = "<leader>xy", absolute = false, label = "file path" },
 }) do
-  map({ "n", "v" }, reference.key, function()
+  map({ "n", "x" }, reference.key, function()
     copy_reference(reference.absolute)
   end, { desc = "Copy " .. reference.label .. " and line number to clipboard" })
 end

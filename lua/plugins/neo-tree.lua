@@ -2,6 +2,11 @@ return {
   "nvim-neo-tree/neo-tree.nvim",
   optional = true,
   opts = {
+    window = {
+      width = function()
+        return math.max(24, math.min(40, math.floor(vim.o.columns * 0.4)))
+      end,
+    },
     default_component_configs = {
       icon = {
         provider = function(icon, node)

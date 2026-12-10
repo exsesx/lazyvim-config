@@ -11,9 +11,6 @@ vim.g.loaded_node_provider = 0
 vim.opt.scrolloff = 10
 vim.opt.scrolloffpad = 1
 
--- Auto-reload files changed on disk via 0.13 native OS filesystem watchers.
-vim.opt.autoread = true
-
 -- Recognize Jujutsu (.jj) workspaces alongside Git for LazyVim/Snacks root detection.
 vim.g.root_spec = { "lsp", { ".jj", ".git", "lua" }, "cwd" }
 
@@ -30,17 +27,10 @@ vim.opt.listchars = {
 
 -- disable popup/float transparency and standardize float borders
 vim.opt.pumblend = 0
-vim.o.winblend = 0
 vim.o.winborder = "rounded"
-
--- add border to diagnostic window
-vim.diagnostic.config({
-  float = { border = "rounded" },
-})
 
 -- completions
 vim.opt.completeopt = { "menu", "menuone", "noselect", "nearest" }
-vim.opt.shortmess:append("c")
 
 -- enable wrap by default
 vim.opt.wrap = true
@@ -57,15 +47,15 @@ vim.opt.guicursor = {
 vim.g.autoformat = false
 
 vim.g.snacks_animate = false
+-- Skip LazyVim's trouble symbols component, which loads trouble.nvim on every start.
+vim.g.trouble_lualine = false
 
 vim.opt.diffopt:append("inline:word")
 vim.opt.jumpoptions = "stack,view"
 vim.o.inccommand = "split"
 
 vim.opt.swapfile = false
-vim.opt.spell = false
 
-vim.opt.laststatus = 3
 vim.opt.cmdheight = 0
 
 -- in cmp, instead of inline suggestions

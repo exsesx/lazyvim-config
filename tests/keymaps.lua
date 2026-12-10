@@ -15,8 +15,18 @@ return function(t)
 
     -- Defaults removed or replaced by the user configuration.
     vim.keymap.set("n", "<leader>l", "<Nop>")
-    vim.keymap.set("v", "<leader>de", "<Nop>")
     require("config.keymaps")
+  end
+
+  local function select_leader_maps()
+    local found = {}
+    for _, mapping in ipairs(vim.api.nvim_get_keymap("s")) do
+      if mapping.lhs:sub(1, 1) == " " then
+        found[#found + 1] = mapping.lhs
+      end
+    end
+
+    return found
   end
 
   t.test("Terminal loading installs shared and terminal mappings only", function()
@@ -41,6 +51,38 @@ return function(t)
     t.equal(package.loaded["config.keymaps.vscode"], nil)
     t.equal(vim.fn.maparg("<leader>gn", "n"), "")
     t.equal(vim.fn.maparg("-", "n"), "")
+    t.equal(select_leader_maps(), {})
+  end)
+
+  t.test("Visual <leader>p keeps the register; n/N follow the search direction", function()
+    t.stub(_G, "LazyVim", {
+      has = function()
+        return false
+      end,
+    })
+    load_host(false)
+
+    -- Replacing a selection that ends the line must not shift the paste left.
+    t.buffer({ "foo bar" })
+    vim.fn.setreg('"', "X", "v")
+    t.keys("$viw p")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "foo X" })
+    t.equal(vim.fn.getreg('"'), "X")
+
+    t.buffer({ "foo bar baz" })
+    t.keys("wviw p")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "foo X baz" })
+    t.equal(vim.fn.getreg('"'), "X")
+
+    -- After a backward search, n still moves down and N up.
+    t.buffer({ "a x", "b x", "c x" })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    t.keys("?x<CR>")
+    t.equal(vim.fn.line("."), 1)
+    t.keys("n")
+    t.equal(vim.fn.line("."), 2)
+    t.keys("N")
+    t.equal(vim.fn.line("."), 1)
   end)
 
   t.test("VS Code routes document/selection formatting, rename, and hover natively", function()
@@ -106,6 +148,7 @@ return function(t)
 
     t.keys(" lR cR")
     t.equal(#scripts, 2)
+    t.equal(select_leader_maps(), {})
     vim.g.vscode = false
   end)
 
@@ -195,7 +238,6 @@ return function(t)
 
   t.test("0.13 window pin and buffer-local directory shortcuts work cleanly", function()
     clear_maps()
-    vim.keymap.set("v", "<leader>de", "<Nop>")
     dofile("lua/config/keymaps/other.lua")
 
     t.equal(vim.wo.winpinned, false)
