@@ -51,7 +51,7 @@ vim.opt.guicursor = {
   "i-ci-ve:ver25",
   "r-cr-o:hor20",
   "t:block-TermCursor",
-  "a:blinkwait700-blinkoff400-blinkon250",
+  "a:blinkon0",
 }
 
 vim.g.autoformat = false
