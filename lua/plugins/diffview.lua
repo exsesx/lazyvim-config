@@ -79,7 +79,7 @@ return {
             return
           end
 
-          vim.cmd("DiffviewFileHistory " .. target)
+          require("diffview").file_history(nil, { target })
         end)
       end,
       desc = "Diffview File History",

@@ -1,11 +1,12 @@
 -- Disable LazyVim keys at their source so loading the plugin cannot reinstall them.
 return {
-  -- <C-x> dispatches between multicursor skip and dial decrement: ../config/keymaps/multicursor.lua
+  -- Terminal multicursor mappings dispatch to Dial when no extra cursors are active.
   {
     "monaqa/dial.nvim",
     optional = true,
-    keys = {
+    keys = vim.g.vscode and {} or {
       { "<C-x>", false, mode = { "n", "v" } },
+      { "g<C-a>", false, mode = "n" },
     },
   },
 

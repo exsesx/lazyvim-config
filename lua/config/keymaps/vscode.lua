@@ -221,11 +221,14 @@ local function copy_reference(absolute)
   vscode.eval_async(
     [[
       const uri = vscode.window.activeTextEditor?.document.uri;
-      if (!uri) {
+      if (!uri || uri.scheme === "untitled") {
+        vscode.window.showWarningMessage("Buffer has no file path to copy.");
         return;
       }
 
-      const file = args.absolute ? uri.fsPath : vscode.workspace.asRelativePath(uri, false);
+      // Relative paths can identify different files in a multi-root workspace.
+      const multiRoot = (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
+      const file = args.absolute || multiRoot ? uri.fsPath : vscode.workspace.asRelativePath(uri, false);
       const text = `${file}:${args.location}`;
       await vscode.env.clipboard.writeText(text);
       vscode.window.showInformationMessage(`Copied: ${text}`);

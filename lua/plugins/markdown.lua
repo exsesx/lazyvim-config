@@ -22,10 +22,9 @@ return {
     opts = {
       linters = {
         ["markdownlint-cli2"] = {
-          args = {
+          prepend_args = {
             "--config",
             os.getenv("HOME") .. "/.markdownlint-cli2.yaml",
-            "--",
           },
         },
       },

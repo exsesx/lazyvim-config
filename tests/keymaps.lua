@@ -212,6 +212,12 @@ return function(t)
     t.equal(mark_count(), 0)
     t.equal(snippet_stops, 1)
 
+    -- Looking ahead from indentation must not add cursors on the same line.
+    t.buffer({ "  value = 1", "  value = 2" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    t.keys("<C-n>iX<Esc>")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "X  value = 1", "  value = 2" })
+
     -- <C-n> adds matching word cursors and <C-x> skips the current match.
     t.buffer({ "foo one", "foo two", "foo three", "foo four" })
     vim.api.nvim_win_set_cursor(0, { 1, 1 })

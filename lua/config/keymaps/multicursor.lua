@@ -1,5 +1,5 @@
 -- Ergonomic helpers built on Neovim 0.13's native multicursor (`:help multicursor`).
--- Native defaults remain active: Q, {Visual}Q, zq{motion}, q=, ]C, [C, gQ, <C-l>, <C-LeftMouse>.
+-- Native defaults remain active: Q, {Visual}Q, zq{motion}, q=, ]C, [C, gQ, <C-LeftMouse>.
 
 local map = vim.keymap.set
 local ns = vim.api.nvim_create_namespace("nvim.multicursor")
@@ -80,20 +80,21 @@ local function active_match_pattern()
   end
 
   local pattern = "\\V\\<" .. vim.fn.escape(word, "\\") .. "\\>"
-  vim.b.mc_match_pattern = pattern
 
-  -- Align the primary cursor to the start of the matched word on the current line.
+  -- <cword> can look ahead through indentation. Only use a word under the cursor.
   local row1, col0 = unpack(vim.api.nvim_win_get_cursor(0))
   for _, match in ipairs(vim.fn.matchbufline("%", pattern, row1, row1)) do
     local start_col = match.byteidx
     local end_col = start_col + #match.text
     if col0 >= start_col and col0 < end_col then
       vim.api.nvim_win_set_cursor(0, { row1, start_col })
-      break
+      vim.b.mc_match_pattern = pattern
+
+      return pattern
     end
   end
 
-  return pattern
+  return nil
 end
 
 local function occupied_positions(include_primary)
@@ -195,6 +196,17 @@ end, { desc = "Add cursor below" })
 map({ "n", "x" }, "<C-n>", function()
   match_step(1, true)
 end, { desc = "Add matching cursor" })
+
+map("n", "g<C-a>", function()
+  if has_cursors() then
+    return "g<C-a>"
+  end
+
+  local dial = require("dial.map")
+  local group = (vim.g.dials_by_ft or {})[vim.bo.filetype] or "default"
+
+  return dial.inc_gnormal(group)
+end, { expr = true, desc = "Number cursors or increment" })
 
 -- <C-x> skips a match while cursors exist and otherwise decrements through dial.nvim.
 -- lua/plugins/keys.lua removes dial's own lazy <C-x> so loading dial cannot replace this map.

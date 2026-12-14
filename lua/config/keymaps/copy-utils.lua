@@ -1,6 +1,12 @@
 local map = vim.keymap.set
 
 local function copy_reference(absolute, visual)
+  if vim.api.nvim_buf_get_name(0) == "" then
+    vim.notify("Buffer has no file path to copy", vim.log.levels.WARN)
+
+    return
+  end
+
   local file = vim.fn.expand(absolute and "%:p" or "%:.")
   local line = vim.fn.line(".")
   local location = tostring(line)

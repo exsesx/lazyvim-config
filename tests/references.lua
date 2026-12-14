@@ -3,6 +3,17 @@ return function(t)
   local path = t.temp .. "/file with spaces | # %.lua"
   vim.fn.writefile({ "one", "two", "three", "four", "five" }, path)
 
+  t.test("Unnamed buffers preserve the clipboard when copying references", function()
+    t.buffer()
+    vim.fn.setreg("+", "keep this")
+
+    t.keys(" xa")
+    t.keys("Vj xy<Esc>")
+
+    t.equal(vim.fn.getreg("+"), "keep this")
+    t.equal(#t.notifications(), 2)
+  end)
+
   t.test("File references round-trip absolute and relative normal/visual mappings", function()
     local cwd = vim.fn.getcwd()
     vim.cmd.cd(vim.fn.fnameescape(t.temp))

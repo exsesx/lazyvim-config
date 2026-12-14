@@ -53,7 +53,8 @@ local function jj_label()
   return jj_cache[root]
 end
 
-vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "DirChanged", "BufWritePost" }, {
+local jj_events = { "BufEnter", "BufFilePost", "FocusGained", "DirChanged", "BufWritePost" }
+vim.api.nvim_create_autocmd(jj_events, {
   group = vim.api.nvim_create_augroup("NvimJjStatus", { clear = true }),
   callback = function(args)
     -- Skip pickers, previews, floats and terminals: only file buffers show the jj badge.
@@ -61,14 +62,21 @@ vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "DirChanged", "BufWrite
       return
     end
 
-    if args.event == "DirChanged" then
+    if args.event == "DirChanged" or args.event == "BufFilePost" then
       vim.b[args.buf].jj_root = nil
     end
+
+    -- :saveas also renames the alternate buffer. Refresh it when it becomes active.
+    if args.event == "BufFilePost" and args.buf ~= vim.api.nvim_get_current_buf() then
+      return
+    end
+
     local root = vim.b[args.buf].jj_root
     if root == nil then
       root = vim.fs.root(args.buf, ".jj") or false
       vim.b[args.buf].jj_root = root
     end
+
     if root then
       refresh_jj(root)
     end

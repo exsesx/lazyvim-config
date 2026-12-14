@@ -20,6 +20,8 @@ is manual by default: `<leader>cf` or `<leader>lf`, including visual selections.
   from external configuration, such as `~/.config/sqlfluff/setup.cfg`.
 - VS Code use requires the vscode-neovim extension. File rename shortcuts reveal
   the active file in the Explorer and require it to belong to an open workspace.
+  In multi-root workspaces, `<leader>xy` copies an absolute path so `<leader>xo`
+  can reopen the right file even when several folders contain the same path.
 
 ## Where changes belong
 
@@ -58,3 +60,12 @@ installing plugins. Plugin calls, external processes, and VS Code use stand-ins;
 these checks do not verify the live VS Code interface, Quick Look, or every
 language toolchain. After plugin upgrades, also check the affected workflows in
 a normal editor session.
+
+After plugin or parser updates, run the integration check with the normal config.
+It compiles installed Tree-sitter queries, verifies the native multicursor
+counter with Dial loaded, and checks that SQLFluff and markdownlint-cli2
+report and clear diagnostics on unsaved edits.
+
+```sh
+nvim --headless -i NONE -n -c 'luafile tests/integration.lua'
+```

@@ -46,6 +46,9 @@ vim.g.lite_mode = lite -- inspect with :lua print(vim.g.lite_mode)
 
 local lite_skip = {
   ["nvim-lspconfig"] = true,
+  -- The Rust extra also starts language servers independently of nvim-lspconfig.
+  ["crates.nvim"] = true,
+  ["rustaceanvim"] = true,
   ["mason.nvim"] = true,
   ["mason-lspconfig.nvim"] = true,
   ["gitsigns.nvim"] = true,
