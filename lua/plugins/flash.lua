@@ -3,8 +3,8 @@
 return {
   "folke/flash.nvim",
   enabled = not vim.g.vscode,
+  event = false,
   keys = {
-    -- Preserve the default S behavior.
     {
       "S",
       false,

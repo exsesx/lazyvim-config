@@ -9,7 +9,7 @@ return {
     opts = {
       servers = {
         sourcekit = {
-          mason = false, -- SourceKit-LSP comes with the Swift toolchain.
+          mason = false,
           filetypes = { "swift" },
         },
       },
@@ -31,7 +31,6 @@ return {
     opts = function()
       local dap = require("dap")
 
-      -- Use Xcode's Swift-capable LLDB instead of a generic LLVM adapter.
       dap.adapters.swift = {
         type = "executable",
         command = "xcrun",

@@ -3,7 +3,6 @@ return {
     "mfussenegger/nvim-dap",
     optional = true,
     keys = {
-      -- Switch step out and step over
       {
         "<leader>dO",
         function()
@@ -24,7 +23,6 @@ return {
     "theHamsta/nvim-dap-virtual-text",
     optional = true,
     opts = function()
-      -- Column 80 is off-screen in narrow panes; fall back to the end of the line there.
       if vim.o.columns < 100 then
         return { virt_text_pos = "eol" }
       end

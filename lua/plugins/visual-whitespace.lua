@@ -53,7 +53,7 @@ return {
       },
       enabled = true,
       ignore = {
-        filetypes = { "neo-tree" },
+        filetypes = { "snacks_picker_list", "snacks_picker_input" },
         buftypes = {},
       },
     }

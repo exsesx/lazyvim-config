@@ -49,5 +49,3 @@ local function diff_clipboard(opts)
 end
 
 vim.api.nvim_create_user_command("DiffClipboard", diff_clipboard, { range = true })
-
--- mappings: ../keymaps/git.lua

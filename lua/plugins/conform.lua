@@ -1,7 +1,6 @@
 return {
   "stevearc/conform.nvim",
   opts = {
-    -- NOTE: Biome + Prettier based on cwd
 
     formatters = {
       sqlfluff = {

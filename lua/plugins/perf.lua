@@ -1,4 +1,3 @@
--- Performance-focused lazy-loading overrides for LazyVim extras.
 return {
   {
     "windwp/nvim-ts-autotag",
@@ -15,11 +14,29 @@ return {
       "vue",
       "markdown",
     },
+    opts = {
+      opts = {
+        enable_rename = false,
+      },
+    },
   },
   {
     "ThePrimeagen/refactoring.nvim",
     optional = true,
-    -- Already lazy-loaded via LazyVim's <leader>r* keys.
     event = false,
+  },
+  {
+    "nvim-mini/mini.pairs",
+    optional = true,
+    event = function()
+      return { "InsertEnter", "CmdlineEnter" }
+    end,
+  },
+  {
+    "folke/ts-comments.nvim",
+    optional = true,
+    event = function()
+      return { "LazyFile" }
+    end,
   },
 }

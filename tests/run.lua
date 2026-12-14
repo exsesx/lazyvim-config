@@ -1,4 +1,3 @@
--- Run with: nvim --headless -u NONE -i NONE -n -l tests/run.lua
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
 vim.g.mapleader = " "
 vim.o.hidden = true
@@ -95,7 +94,6 @@ test("Git mappings preserve normal and forward/reverse visual ranges", function(
   local buf = buffer()
   local opts = {
     on_attach = function(attached)
-      -- These are LazyVim's range-aware mappings, retained by the local spec.
       for _, action in ipairs({ { "s", "stage_hunk" }, { "r", "reset_hunk" } }) do
         vim.keymap.set(
           { "n", "x" },
@@ -137,7 +135,7 @@ local ctx = {
   end,
 }
 
-for _, suite in ipairs({ "references", "clipboard", "processes", "keymaps" }) do
+for _, suite in ipairs({ "references", "clipboard", "processes", "keymaps", "jj" }) do
   dofile("tests/" .. suite .. ".lua")(ctx)
 end
 

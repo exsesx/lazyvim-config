@@ -1,16 +1,32 @@
--- Disable LazyVim keys at their source so loading the plugin cannot reinstall them.
 return {
-  -- Terminal multicursor mappings dispatch to Dial when no extra cursors are active.
   {
     "monaqa/dial.nvim",
     optional = true,
     keys = vim.g.vscode and {} or {
       { "<C-x>", false, mode = { "n", "v" } },
-      { "g<C-a>", false, mode = "n" },
+      { "g<C-a>", false, mode = { "n", "x" } },
     },
   },
 
-  -- Visual <leader>d is "Delete selection" (../config/keymaps/muscle-memory.lua); keep normal-mode Eval.
+  {
+    "nvim-treesitter/nvim-treesitter-textobjects",
+    optional = true,
+    opts = function(_, opts)
+      local keys = opts.move and opts.move.keys
+      if not keys then
+        return
+      end
+
+      if keys.goto_next_end then
+        keys.goto_next_end["]C"] = nil
+      end
+
+      if keys.goto_previous_end then
+        keys.goto_previous_end["[C"] = nil
+      end
+    end,
+  },
+
   {
     "rcarriga/nvim-dap-ui",
     optional = true,
@@ -19,7 +35,6 @@ return {
     },
   },
 
-  -- <leader>gd is the diffview group (<leader>gdd/gdf/gdo); the hunks picker stays on <leader>fd.
   {
     "folke/snacks.nvim",
     keys = {

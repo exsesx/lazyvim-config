@@ -53,7 +53,6 @@ for _, key in ipairs({ "<leader>cf", "<leader>lf" }) do
     vscode.action("editor.action.formatDocument")
   end, { desc = "Format Document" })
 
-  -- vscode.action supplies the active visual range and restores the selection.
   map("x", key, function()
     vscode.action("editor.action.formatSelection")
   end, { desc = "Format Selection" })
@@ -67,7 +66,6 @@ end
 
 for _, key in ipairs({ "<leader>cR", "<leader>lR" }) do
   map("n", key, function()
-    -- Rename uses the Explorer selection, so first reveal the active workspace file.
     vscode.eval_async([[
       const uri = vscode.window.activeTextEditor?.document.uri;
       if (!uri || !vscode.workspace.getWorkspaceFolder(uri)) {
@@ -93,9 +91,7 @@ map("n", "<leader>sS", function()
   vscode.action("workbench.action.showAllSymbols")
 end)
 
--- Single-command shortcuts, matching ~/.config/zed/keymap.json where Zed has an equivalent.
 local actions = {
-  -- Files and search
   { "<leader>ff", "workbench.action.quickOpen", "Find Files" },
   { "<leader>fr", "workbench.action.quickOpen", "Recent Files" },
   { "<leader>fb", "workbench.action.showAllEditorsByMostRecentlyUsed", "Buffers" },
@@ -112,13 +108,11 @@ local actions = {
   { "<leader>xx", "workbench.actions.view.problems", "Diagnostics" },
   { "<leader>:", "workbench.action.showCommands", "Command Palette" },
 
-  -- Code
   { "<leader>ca", "editor.action.quickFix", "Code Action", { "n", "x" } },
   { "<leader>co", "editor.action.organizeImports", "Organize Imports" },
   { "<leader>cs", "outline.focus", "Symbols Outline" },
   { "<leader>cS", "references-view.findReferences", "References" },
 
-  -- Buffers and windows
   { "<leader>bo", "workbench.action.closeOtherEditors", "Delete Other Buffers" },
   { "<leader>bl", "workbench.action.closeEditorsToTheLeft", "Delete Buffers to the Left" },
   { "<leader>br", "workbench.action.closeEditorsToTheRight", "Delete Buffers to the Right" },
@@ -134,7 +128,6 @@ local actions = {
   { "<leader>wm", "workbench.action.toggleMaximizeEditorGroup", "Zoom Window" },
   { "-", "workbench.files.action.showActiveFileInExplorer", "Reveal in Explorer" },
 
-  -- Git
   { "<leader>gg", "workbench.view.scm", "Git" },
   { "<leader>gs", "workbench.view.scm", "Git Status" },
   { "<leader>gb", "git.blame.toggleEditorDecoration", "Git Blame" },
@@ -147,17 +140,14 @@ local actions = {
   { "<leader>ghR", "git.clean", "Reset Buffer" },
   { "<leader>ghc", "workbench.files.action.compareWithClipboard", "Compare with Clipboard" },
 
-  -- UI
   { "<leader>uw", "editor.action.toggleWordWrap", "Toggle Wrap" },
   { "<leader>mp", "markdown.showPreview", "Markdown Preview" },
   { "<leader>mP", "markdown.showPreviewToSide", "Markdown Preview to the Side" },
   { "<leader>qq", "workbench.action.quit", "Quit" },
 
-  -- AI (Cursor)
   { "<leader>aa", "workbench.action.toggleAuxiliaryBar", "Toggle Agent" },
   { "<leader>ae", "aipopup.action.modal.generate", "Inline Edit", { "n", "x" } },
 
-  -- Tests (neotest)
   { "<leader>tt", "testing.runCurrentFile", "Run File" },
   { "<leader>tr", "testing.runAtCursor", "Run Nearest" },
   { "<leader>tT", "testing.runAll", "Run All Test Files" },
@@ -165,7 +155,6 @@ local actions = {
   { "<leader>td", "testing.debugAtCursor", "Debug Nearest" },
   { "<leader>to", "testing.showMostRecentOutput", "Show Output" },
 
-  -- Debugger (nvim-dap, with do/dO swapped as in lua/plugins/dap.lua)
   { "<leader>db", "editor.debug.action.toggleBreakpoint", "Toggle Breakpoint" },
   { "<leader>dB", "editor.debug.action.conditionalBreakpoint", "Breakpoint Condition" },
   { "<leader>dc", "workbench.action.debug.continue", "Continue" },
@@ -189,12 +178,10 @@ for _, item in ipairs(actions) do
   end, { desc = desc })
 end
 
--- Don't wait for Neovim's built-in grr/grn/gra defaults.
 map("n", "gr", function()
   vscode.action("editor.action.goToReferences")
 end, { desc = "References", nowait = true })
 
--- Zed's Space 1-9 open the editor at that tab position.
 for index = 1, 9 do
   map("n", "<leader>" .. index, function()
     vscode.action("workbench.action.openEditorAtIndex" .. index)
@@ -207,7 +194,6 @@ map("n", "<leader>sw", function()
   })
 end, { desc = "Grep Word" })
 
--- Clipboard references, matching copy-utils.lua in the terminal.
 local function copy_reference(absolute)
   local line = vim.fn.line(".")
   local visual = vim.fn.mode():match("^[vV\22]") ~= nil

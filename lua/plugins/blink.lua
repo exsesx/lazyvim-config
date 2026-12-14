@@ -1,6 +1,7 @@
 local prose_filetypes = {
   [""] = true,
   gitcommit = true,
+  jjdescription = true,
   markdown = true,
   ["markdown.mdx"] = true,
   text = true,
@@ -21,27 +22,66 @@ local function should_auto_show(ctx, items)
   end)
 end
 
+local kind_cache = {}
+
+local function get_kind_icon(kind)
+  local entry = kind_cache[kind]
+  if entry == nil then
+    local icon, hl, is_default = require("mini.icons").get("lsp", kind)
+    entry = { icon = icon, hl = hl, is_default = is_default }
+    kind_cache[kind] = entry
+  end
+
+  return entry
+end
+
+local sql_filetypes = { "sql", "mysql", "plsql" }
+
 return {
   {
     "Saghen/blink.cmp",
-    opts = {
-      keymap = {
+    init = function(plugin)
+      if type(plugin.dependencies) == "table" then
+        plugin.dependencies = vim.tbl_filter(function(dep)
+          return type(dep) ~= "string" or not dep:find("vim%-dadbod%-completion")
+        end, plugin.dependencies)
+      end
+    end,
+    opts = function(_, opts)
+      opts.sources = opts.sources or {}
+      if type(opts.sources.default) == "table" then
+        opts.sources.default = vim.tbl_filter(function(src)
+          return src ~= "dadbod"
+        end, opts.sources.default)
+      end
+
+      opts.sources.per_filetype = opts.sources.per_filetype or {}
+      for _, ft in ipairs(sql_filetypes) do
+        opts.sources.per_filetype[ft] = { inherit_defaults = true, "dadbod" }
+      end
+
+      opts.keymap = vim.tbl_deep_extend("force", opts.keymap or {}, {
         preset = "enter",
         ["<Tab>"] = {
           LazyVim.cmp.map({ "snippet_forward" }),
           function(cmp)
-            -- NOTE: Inspired by - https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#confirm-candidate-on-tab-immediately-when-theres-only-one-completion-entry
+            local entry = cmp.get_selected_item()
+            if not entry or entry.detail ~= "Emmet Abbreviation" then
+              return false
+            end
+
             local completion_list = require("blink.cmp.completion.list")
+            local non_snippet_count = 0
+            for _, item in ipairs(completion_list.items) do
+              if item.source_id ~= "snippets" then
+                non_snippet_count = non_snippet_count + 1
+                if non_snippet_count > 1 then
+                  return false
+                end
+              end
+            end
 
-            local non_snippet_items = vim.tbl_filter(function(item)
-              return item.source_id ~= "snippets"
-            end, completion_list.items)
-
-            local count = #non_snippet_items
-
-            local entry = cmp.get_selected_item() or {}
-
-            if count == 1 and entry.detail == "Emmet Abbreviation" then
+            if non_snippet_count == 1 then
               return cmp.select_and_accept()
             end
 
@@ -51,15 +91,36 @@ return {
           "fallback",
         },
         ["<S-Tab>"] = { "snippet_backward", "select_prev", "fallback" },
-      },
-      fuzzy = {
+      })
+
+      opts.cmdline = vim.tbl_deep_extend("force", opts.cmdline or {}, {
+        keymap = {
+          ["<Up>"] = { "select_prev", "fallback" },
+          ["<Down>"] = { "select_next", "fallback" },
+          ["<C-d>"] = {
+            function(cmp)
+              return cmp.select_next({ count = 5 })
+            end,
+            "fallback",
+          },
+          ["<C-u>"] = {
+            function(cmp)
+              return cmp.select_prev({ count = 5 })
+            end,
+            "fallback",
+          },
+        },
+      })
+
+      opts.fuzzy = vim.tbl_deep_extend("force", opts.fuzzy or {}, {
         sorts = {
           "exact",
           "score",
           "sort_text",
         },
-      },
-      completion = {
+      })
+
+      opts.completion = vim.tbl_deep_extend("force", opts.completion or {}, {
         keyword = {
           range = "prefix",
         },
@@ -76,17 +137,15 @@ return {
               kind_icon = {
                 ellipsis = false,
                 text = function(ctx)
-                  local kind_icon, _, is_default = require("mini.icons").get("lsp", ctx.kind)
-
-                  if is_default and ctx.kind_icon then
+                  local icon = get_kind_icon(ctx.kind)
+                  if icon.is_default and ctx.kind_icon then
                     return ctx.kind_icon
                   end
 
-                  return kind_icon
+                  return icon.icon
                 end,
                 highlight = function(ctx)
-                  local _, hl, _ = require("mini.icons").get("lsp", ctx.kind)
-                  return hl
+                  return { { group = get_kind_icon(ctx.kind).hl, priority = 20000 } }
                 end,
               },
             },
@@ -95,11 +154,12 @@ return {
         documentation = {
           window = {
             border = "rounded",
-            -- Below this width, open the docs under the menu instead of squeezing them beside it.
             desired_min_width = 30,
           },
         },
-      },
-    },
+      })
+
+      return opts
+    end,
   },
 }

@@ -1,7 +1,6 @@
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 
 if not vim.uv.fs_stat(lazypath) then
-  -- bootstrap lazy.nvim
   -- stylua: ignore
   vim.fn.system({ "git", "clone", "--filter=blob:none", "https://github.com/folke/lazy.nvim.git", "--branch=stable", lazypath })
 end
@@ -9,31 +8,43 @@ end
 ---@diagnostic disable-next-line: undefined-field
 vim.opt.rtp:prepend(vim.env.LAZY or lazypath)
 
--- Lite mode: one-shot edits skip LSP, linting, git signs, and session plugins.
--- It is on when NVIM_LITE is set or Neovim opens exactly one file matching these paths.
-local one_shot_files = {
-  "/COMMIT_EDITMSG$", -- git commit
-  "/MERGE_MSG$", -- git merge
-  "/TAG_EDITMSG$", -- git tag -a
-  "/git%-rebase%-todo$", -- git rebase -i
-  "%.jjdescription$", -- jj describe/commit/split: $TMPDIR/editor-XXXXXX.jjdescription
-  "/fish%.%w+/command%-line%.fish$", -- fish edit_command_buffer: $TMPDIR/fish.XXXXXX/command-line.fish
-  "^/tmp/zsh%w%w%w%w%w%w%.zsh$", -- zsh edit-command-line: $TMPPREFIX (/tmp/zsh) + XXXXXX + .zsh
-  "/%x+%-%x+%-%x+%-%x+%-%x+%.nu$", -- Nushell buffer_editor: $TMPDIR/<uuid>.nu
-  "/claude%-prompt%-[%x%-]+%.md$", -- Claude Code Ctrl+G: /tmp/claude-host-<uid>/claude-prompt-<uuid>.md
-  "/%.codex[^/]*/editor/%.tmp%w+%.md$", -- Codex Ctrl+G: $CODEX_HOME/editor/.tmpXXXXXX.md
-  "/jetski%-prompt%-%d+%.txt$", -- Antigravity Ctrl+G: $TMPDIR/jetski-prompt-<digits>.txt
-  "/grok%-prompt%-[%x%-]+%.md$", -- Grok Ctrl+G: $TMPDIR/grok-prompt-<uuid>.md
+local git_one_shot_files = {
+  "/%.git/COMMIT_EDITMSG$",
+  "/%.git/MERGE_MSG$",
+  "/%.git/TAG_EDITMSG$",
+  "/%.git/EDIT_DESCRIPTION$",
+  "/%.git/NOTES_EDITMSG$",
+  "/%.git/PULLREQ_EDITMSG$",
+  "/%.git/addp%-hunk%-edit%.diff$",
+  "/%.git/.-/COMMIT_EDITMSG$",
+  "/%.git/.-/MERGE_MSG$",
+  "/%.git/.-/TAG_EDITMSG$",
+  "/%.git/.-/git%-rebase%-todo$",
 }
 
-local function is_one_shot_edit()
-  if vim.fn.argc() ~= 1 then
-    return false
+local temp_one_shot_files = {
+  "%.jjdescription$",
+  "/fish%.%w+/command%-line%.fish$",
+  "/zsh%w%w%w%w%w%w%.zsh$",
+  "/%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x%.nu$",
+  "/claude%-prompt%-[%x%-]+%.md$",
+  "/jetski%-prompt%-%d+%.txt$",
+  "/grok%-prompt%-[%x%-]+%.md$",
+}
+
+local function is_temp_path(path)
+  local roots = { "/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/" }
+  local tmpdir = vim.env.TMPDIR
+  if tmpdir and tmpdir ~= "" then
+    local norm = vim.fs.normalize(tmpdir)
+    if norm:sub(-1) ~= "/" then
+      norm = norm .. "/"
+    end
+    roots[#roots + 1] = norm
   end
 
-  local path = vim.fn.fnamemodify(vim.fn.argv(0), ":p")
-  for _, pattern in ipairs(one_shot_files) do
-    if path:find(pattern) then
+  for _, prefix in ipairs(roots) do
+    if vim.startswith(path, prefix) then
       return true
     end
   end
@@ -41,12 +52,65 @@ local function is_one_shot_edit()
   return false
 end
 
-local lite = vim.env.NVIM_LITE ~= nil or is_one_shot_edit()
-vim.g.lite_mode = lite -- inspect with :lua print(vim.g.lite_mode)
+local function is_codex_prompt(path)
+  local codex_home = vim.env.CODEX_HOME
+  if not codex_home or codex_home == "" then
+    local home = vim.env.HOME or ""
+    codex_home = home ~= "" and (home .. "/.codex") or ""
+  end
+
+  if codex_home == "" then
+    return false
+  end
+
+  local editor_dir = vim.fs.normalize(codex_home .. "/editor") .. "/"
+  if not vim.startswith(path, editor_dir) then
+    return false
+  end
+
+  return path:sub(#editor_dir + 1):match("^%.tmp%w+%.md$") ~= nil
+end
+
+local function is_one_shot_edit()
+  if vim.fn.argc() ~= 1 then
+    return false
+  end
+
+  local path = vim.fs.normalize(vim.fn.fnamemodify(tostring(vim.fn.argv(0)), ":p"))
+  for _, pattern in ipairs(git_one_shot_files) do
+    if path:find(pattern) then
+      return true
+    end
+  end
+
+  if is_codex_prompt(path) then
+    return true
+  end
+
+  if is_temp_path(path) then
+    for _, pattern in ipairs(temp_one_shot_files) do
+      if path:find(pattern) then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
+local env_lite = vim.env.NVIM_LITE
+local lite
+if env_lite == "0" or env_lite == "false" then
+  lite = false
+elseif env_lite ~= nil and env_lite ~= "" then
+  lite = true
+else
+  lite = is_one_shot_edit()
+end
+vim.g.lite_mode = lite
 
 local lite_skip = {
   ["nvim-lspconfig"] = true,
-  -- The Rust extra also starts language servers independently of nvim-lspconfig.
   ["crates.nvim"] = true,
   ["rustaceanvim"] = true,
   ["mason.nvim"] = true,
@@ -58,6 +122,8 @@ local lite_skip = {
   ["persistence.nvim"] = true,
   ["lazydev.nvim"] = true,
   ["bufferline.nvim"] = true,
+  ["render-markdown.nvim"] = true,
+  ["nvim-ts-autotag"] = true,
 }
 
 require("lazy").setup({
@@ -67,7 +133,7 @@ require("lazy").setup({
   },
   defaults = {
     lazy = true,
-    version = false, -- always use the latest git commit
+    version = false,
     cond = lite and function(plugin)
       return not lite_skip[plugin.name]
     end or nil,
@@ -79,7 +145,7 @@ require("lazy").setup({
       height = 0.8,
     },
   },
-  install = { colorscheme = { "catppuccin" } },
+  install = { colorscheme = { "phase" } },
   concurrency = 16,
   checker = { enabled = false, notify = false },
   change_detection = {
@@ -90,12 +156,9 @@ require("lazy").setup({
     rtp = {
       disabled_plugins = {
         "gzip",
-        -- "matchit",
-        -- "matchparen",
+        "netrwPlugin",
         "rplugin",
-        "spellfile",
         "tarPlugin",
-        "tohtml",
         "tutor",
         "zip",
       },

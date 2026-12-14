@@ -1,4 +1,3 @@
--- Run in a fresh headless Neovim with the normal config after plugin updates.
 local api = vim.api
 
 local function check_queries()
@@ -42,6 +41,8 @@ local function check_lint(name, invalid, valid, expected)
           return true
         end
       end
+
+      return false
     end)
     assert(done, name .. " did not report or clear " .. expected)
   end
@@ -52,7 +53,6 @@ local function check_lint(name, invalid, valid, expected)
 end
 
 local function check_counter()
-  -- Headless startup skips the UI event that normally loads the terminal maps.
   api.nvim_exec_autocmds("User", { pattern = "VeryLazy" })
   require("lazy").load({ plugins = { "dial.nvim" } })
   local buf = api.nvim_create_buf(false, true)
@@ -62,7 +62,35 @@ local function check_counter()
   api.nvim_feedkeys(vim.keycode("<M-down><M-down>5g<C-a>"), "xt", false)
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
   assert(vim.deep_equal(lines, { "5a", "6b", "7c" }), "Counter produced " .. vim.inspect(lines))
-  io.stdout:write("PASS native multicursor counter with Dial loaded\n")
+
+  local x_cx = vim.fn.maparg("<C-x>", "x", false, true)
+  assert(
+    x_cx and x_cx.desc and x_cx.desc:find("cursor", 1, true),
+    "Expected multicursor visual <C-x> to survive Dial loading, got " .. vim.inspect(x_cx)
+  )
+  io.stdout:write("PASS native multicursor counter and visual <C-x> with Dial loaded\n")
+end
+
+local function check_native_013()
+  assert(
+    vim.g.colors_name == "phase",
+    "Expected phase colorscheme, got " .. tostring(vim.g.colors_name)
+  )
+  assert(vim.g.loaded_nvim_dir_plugin == 1, "Expected nvim.dir plugin disabled")
+  assert(package.loaded["snacks.statuscolumn"] == nil, "snacks.statuscolumn should not load")
+  assert(package.loaded["lualine"] == nil, "lualine should not load")
+
+  local lsp_opts = LazyVim.opts("nvim-lspconfig")
+  assert(
+    not (lsp_opts.diagnostics and lsp_opts.diagnostics.virtual_lines),
+    "Expected virtual_lines disabled to avoid duplicating virtual_text"
+  )
+
+  local buf = api.nvim_create_buf(false, true)
+  api.nvim_set_current_buf(buf)
+  vim.bo[buf].filetype = "lua"
+  assert(vim.fn.maparg("]C", "n") == "", "]C should stay free for native multicursor")
+  io.stdout:write("PASS native 0.13 theme, statusline, diagnostics, and ]C guard\n")
 end
 
 local function run()
@@ -78,6 +106,7 @@ local function run()
   check_lint("sqlfluff", "SELECT FROM;", "SELECT 1;", "PRS")
   check_lint("markdownlint-cli2", "#Broken", "# Clean", "MD018")
   check_counter()
+  check_native_013()
 end
 
 local ok, err = xpcall(run, debug.traceback)

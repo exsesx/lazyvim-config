@@ -6,7 +6,6 @@ return {
       on_attach(buffer)
 
       local gs = require("gitsigns")
-      -- Keep LazyVim's range-aware stage/reset mappings and add the normal-mode toggle.
       vim.keymap.set("n", "<leader>ghu", gs.stage_hunk, {
         buffer = buffer,
         desc = "Toggle Stage Hunk",

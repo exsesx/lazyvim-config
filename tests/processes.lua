@@ -1,6 +1,7 @@
 return function(t)
-  local run = dofile("lua/plugins/snacks.lua").opts.scratch.win_by_ft.typescript.keys.source[2]
-  local preview = dofile("lua/plugins/neo-tree.lua").opts.filesystem.window.mappings.L[1]
+  local snacks_spec = dofile("lua/plugins/snacks.lua")
+  local run = snacks_spec.opts.scratch.win_by_ft.typescript.keys.source[2]
+  local explorer = snacks_spec.opts.picker.sources.explorer
 
   local function process()
     local pending = {}
@@ -39,10 +40,7 @@ return function(t)
 
     for i = count + 1, #t.notifications() do
       local notice = t.notifications()[i]
-      if
-        notice.opts and notice.opts.id == "typescript_scratch"
-        or notice.message:find("Quick Look", 1, true)
-      then
+      if notice.opts and notice.opts.id == "typescript_scratch" then
         return notice
       end
     end
@@ -110,43 +108,224 @@ return function(t)
     assert(t.notifications()[#t.notifications()].message:find("Could not start Bun", 1, true))
   end)
 
-  t.test("Quick Look returns before completion and reports failures", function()
-    local pending = process()
-    local state = {
-      tree = {
-        get_node = function()
-          return { path = t.temp .. "/preview image.png" }
+  t.test("Snacks explorer actions port visual open, expand all, and permanent delete", function()
+    local opened_dirs = {}
+    local closed_dirs = {}
+    local refreshed = {}
+    local updated = 0
+    local delegated = 0
+
+    local mock_tree = {
+      open = function(_, path)
+        opened_dirs[#opened_dirs + 1] = path
+      end,
+      close = function(_, path)
+        closed_dirs[#closed_dirs + 1] = path
+      end,
+      refresh = function(_, path)
+        refreshed[#refreshed + 1] = path
+      end,
+      find = function(_, path)
+        return {
+          path = path,
+          dir = true,
+          open = false,
+          expanded = false,
+          children = {
+            sub = {
+              name = "sub",
+              path = path .. "/sub",
+              dir = true,
+              open = false,
+              expanded = false,
+              children = {},
+            },
+            jj = { name = ".jj", path = path .. "/.jj", dir = true, open = false, children = {} },
+            ignored = {
+              name = "ignored",
+              path = path .. "/ignored",
+              dir = true,
+              ignored = true,
+              children = {},
+            },
+          },
+        }
+      end,
+      filter = function()
+        return function(node)
+          return not node.ignored
+        end
+      end,
+      expand = function(_, node)
+        node.expanded = true
+      end,
+    }
+    local trashed = {}
+    local mock_actions = {
+      trash = function(path)
+        trashed[#trashed + 1] = path
+
+        return true
+      end,
+      update = function()
+        updated = updated + 1
+      end,
+      actions = {
+        confirm = function()
+          delegated = delegated + 1
         end,
       },
     }
-    preview(state)
-    t.equal(pending[1].command, { "qlmanage", "-p", t.temp .. "/preview image.png" })
-    t.equal(#t.notifications(), 0)
-    local notice = finish(pending[1], { code = 2, stdout = "", stderr = "preview failed" })
-    assert(notice.level == vim.log.levels.ERROR, vim.inspect(t.notifications()))
-    assert(notice.message:find("preview failed", 1, true))
 
-    local before_success = #t.notifications()
-    preview(state)
-    pending[2].finish({ code = 0, stdout = "preview closed", stderr = "" })
-    vim.wait(20, function()
-      return false
-    end)
-    for i = before_success + 1, #t.notifications() do
-      assert(not t.notifications()[i].message:find("Quick Look", 1, true))
+    t.stub(package.loaded, "snacks.explorer.tree", mock_tree)
+    t.stub(package.loaded, "snacks.explorer.actions", mock_actions)
+
+    local buf_a = t.temp .. "/a.txt"
+    local buf_b = t.temp .. "/b.txt"
+    vim.fn.writefile({ "a" }, buf_a)
+    vim.fn.writefile({ "b" }, buf_b)
+
+    local main_win = vim.api.nvim_get_current_win()
+    local items = {}
+    local cleared = 0
+    local picker = {
+      main = main_win,
+      opts = {},
+      cwd = function()
+        return t.temp
+      end,
+      selected = function()
+        return { { file = buf_a } }
+      end,
+      list = {
+        row2idx = function(_, row)
+          return row
+        end,
+        get = function(_, idx)
+          return items[idx]
+        end,
+        set_selected = function()
+          cleared = cleared + 1
+        end,
+      },
+    }
+
+    explorer.actions.explorer_confirm(picker, { file = buf_a }, {})
+    t.equal(delegated, 1)
+
+    items = {
+      { file = t.temp .. "/d1", dir = true, open = false },
+      { file = t.temp .. "/d2", dir = true, open = false },
+    }
+    t.buffer({ "d1", "d2" })
+    t.keys("1GVj")
+    explorer.actions.explorer_confirm(picker)
+    t.equal(opened_dirs, { t.temp .. "/d1", t.temp .. "/d2" })
+    t.equal(updated, 1)
+
+    items = {
+      { file = t.temp .. "/d1", dir = true, open = true },
+      { file = t.temp .. "/d2", dir = true, open = false },
+    }
+    t.keys("1GVj")
+    explorer.actions.explorer_confirm(picker)
+    t.equal(closed_dirs, { t.temp .. "/d1" })
+    t.equal(updated, 2)
+
+    items = {
+      { file = buf_a, dir = false },
+      { file = buf_b, dir = false },
+    }
+    t.keys("1GVj")
+    explorer.actions.explorer_confirm(picker)
+    t.equal(vim.api.nvim_buf_get_name(0), buf_b)
+    assert(vim.fn.bufloaded(buf_a) == 1)
+
+    explorer.actions.explorer_expand_all(picker)
+    t.equal(updated, 3)
+
+    local deleted_bufs = {}
+    t.stub(_G, "Snacks", {
+      picker = {
+        util = {
+          path = function(it)
+            return it.file
+          end,
+          confirm = function(_, cb)
+            cb()
+          end,
+        },
+      },
+      bufdelete = function(opts)
+        deleted_bufs[#deleted_bufs + 1] = opts.file
+      end,
+      notify = {
+        error = function(msg)
+          error(msg)
+        end,
+      },
+    })
+    explorer.actions.explorer_delete(picker)
+    t.equal(vim.fn.filereadable(buf_a), 0)
+    t.equal(deleted_bufs, { buf_a })
+    t.equal(cleared, 1)
+    t.equal(refreshed, { t.temp })
+    t.equal(updated, 4)
+
+    local confirms = 0
+    Snacks.picker.util.confirm = function(_, cb)
+      confirms = confirms + 1
+      cb()
     end
-    local count = #t.notifications()
+    items = {
+      { file = t.temp, dir = true },
+    }
+    t.buffer({ "root" })
+    t.keys("1GV")
+    explorer.actions.explorer_delete(picker)
+    t.equal(confirms, 0)
+    t.equal(vim.fn.isdirectory(t.temp), 1)
 
-    t.stub(vim, "system", function()
-      error("spawn failed")
-    end)
-    preview(state)
-    assert(t.notifications()[count + 1].message:find("Could not start Quick Look", 1, true))
+    items = {
+      { file = buf_b, dir = false },
+    }
+    t.buffer({ "b.txt" })
+    t.keys("1GV")
+    explorer.actions.explorer_trash(picker)
+    t.equal(trashed, { buf_b })
 
-    t.stub(vim.fn, "executable", function()
-      return 0
+    local buf_c = t.temp .. "/c.txt"
+    vim.fn.writefile({ "c" }, buf_c)
+    local dirty_buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(dirty_buf, buf_c)
+    vim.api.nvim_buf_set_lines(dirty_buf, 0, -1, false, { "unsaved edit" })
+    vim.bo[dirty_buf].modified = true
+    local prev_trashed = #trashed
+    items = {
+      { file = buf_c, dir = false },
+    }
+    t.buffer({ "c.txt" })
+    t.keys("1GV")
+    explorer.actions.explorer_trash(picker)
+    t.equal(#trashed, prev_trashed)
+    vim.api.nvim_buf_delete(dirty_buf, { force = true })
+
+    local pending = process()
+    t.stub(vim.fn, "has", function(feat)
+      return feat == "mac" and 1 or 0
     end)
-    preview(state)
-    assert(t.notifications()[count + 2].message:find("requires macOS", 1, true))
+    t.stub(vim.fn, "executable", function(bin)
+      return bin == "osascript" and 1 or 0
+    end)
+    items = {
+      { file = buf_a, dir = false },
+      { file = buf_b, dir = false },
+    }
+    t.buffer({ "a.txt", "b.txt" })
+    t.keys("1GVj")
+    explorer.actions.explorer_yank_files(picker)
+    t.equal(pending[1].command[1], "osascript")
+    t.equal(pending[1].command[#pending[1].command - 1], vim.fn.fnamemodify(buf_a, ":p"))
+    t.equal(pending[1].command[#pending[1].command], vim.fn.fnamemodify(buf_b, ":p"))
   end)
 end

@@ -1,38 +1,40 @@
--- Options are automatically loaded before lazy.nvim startup
--- Default options that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/options.lua
--- Add any additional options here
-
--- Disable unused legacy remote plugin providers.
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_ruby_provider = 0
 vim.g.loaded_python3_provider = 0
 vim.g.loaded_node_provider = 0
+vim.g.loaded_nvim_dir_plugin = 1
 
 vim.opt.scrolloff = 10
 vim.opt.scrolloffpad = 1
 
--- Recognize Jujutsu (.jj) workspaces alongside Git for LazyVim/Snacks root detection.
 vim.g.root_spec = { "lsp", { ".jj", ".git", "lua" }, "cwd" }
 
--- hide invisible characters (tabs, etc.)
+vim.opt.fillchars = {
+  foldopen = "",
+  foldclose = "",
+  fold = " ",
+  foldsep = " ",
+  diff = "╱",
+  eob = " ",
+  vert = " ",
+}
+
 vim.opt.list = false
 
 vim.opt.listchars = {
-  tab = "▷ ", -- Tab character (two characters: ▷ and space)
-  trail = "·", -- Trailing space
-  extends = "◣", -- Characters extending past the end of the line
-  precedes = "◢", -- Characters preceding the start of the line
-  nbsp = "○", -- Non-breaking space
+  tab = "▷ ",
+  trail = "·",
+  extends = "◣",
+  precedes = "◢",
+  nbsp = "○",
 }
 
--- disable popup/float transparency and standardize float borders
 vim.opt.pumblend = 0
 vim.o.winborder = "rounded"
+vim.o.pumborder = "rounded"
 
--- completions
 vim.opt.completeopt = { "menu", "menuone", "noselect", "nearest" }
 
--- enable wrap by default
 vim.opt.wrap = true
 
 vim.opt.cursorline = false
@@ -47,8 +49,6 @@ vim.opt.guicursor = {
 vim.g.autoformat = false
 
 vim.g.snacks_animate = false
--- Skip LazyVim's trouble symbols component, which loads trouble.nvim on every start.
-vim.g.trouble_lualine = false
 
 vim.opt.diffopt:append("inline:word")
 vim.opt.jumpoptions = "stack,view"
@@ -57,13 +57,30 @@ vim.o.inccommand = "split"
 vim.opt.swapfile = false
 
 vim.opt.cmdheight = 0
+vim.o.showcmdloc = "statusline"
+vim.opt.shortmess:append("u")
+vim.opt.messagesopt:append({ "timeout:4000", "pager:<CR>", "progress:" })
 
--- in cmp, instead of inline suggestions
+if not vim.g.vscode then
+  require("config.statusline").setup()
+
+  local ok, ui2 = pcall(require, "vim._core.ui2")
+  if ok then
+    ui2.enable({
+      enable = true,
+      msg = {
+        targets = "msg",
+      },
+    })
+  end
+end
+
 vim.g.ai_cmp = false
 
--- PERF: reduce the number of redraws and cap legacy regex syntax on minified lines
 vim.opt.relativenumber = false
+vim.opt.statuscolumn = "%s%=%l "
 vim.opt.synmaxcol = 300
 
--- Zig
+vim.g.lazyvim_python_lsp = "basedpyright"
+
 vim.g.zig_fmt_autosave = 0

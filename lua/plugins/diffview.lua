@@ -1,12 +1,10 @@
 return {
-  -- NOTE: https://github.com/sindrets/diffview.nvim
 
   "sindrets/diffview.nvim",
   cmd = { "DiffviewOpen", "DiffviewFileHistory" },
   opts = function()
     local actions = require("diffview.actions")
 
-    -- Stack the diff and move the file panel below it when side-by-side panes would be too narrow.
     local layout = vim.o.columns < 100 and "diff2_vertical" or "diff2_horizontal"
 
     return {
@@ -59,13 +57,11 @@ return {
     }
   end,
   keys = {
-    -- https://github.com/sindrets/diffview.nvim/issues/302#issuecomment-1678397129
     {
       "<leader>gdd",
       "<cmd>DiffviewOpen<cr>",
       desc = "Diffview",
     },
-    -- gdf and gdo inspired by https://www.reddit.com/r/neovim/comments/1f7jj15/comment/ll9ial8
     {
       "<leader>gdf",
       function()

@@ -1,7 +1,5 @@
 ---@module "snacks"
 
--- Cool ASCII project: https://itoa.hex.dance/
--- ASCII Art: https://patorjk.com/software/taag/#p=testall&c=lua&f=Doh&t=Neovim
 local header = [[
 ███╗   ██╗███████╗ ██████╗ ██╗   ██╗██╗███╗   ███╗
 ████╗  ██║██╔════╝██╔═══██╗██║   ██║██║████╗ ████║
@@ -10,29 +8,432 @@ local header = [[
 ██║ ╚████║███████╗╚██████╔╝ ╚████╔╝ ██║██║ ╚═╝ ██║
 ╚═╝  ╚═══╝╚══════╝ ╚═════╝   ╚═══╝  ╚═╝╚═╝     ╚═╝]]
 
+local max_expand_dirs = 200
+local skip_expand_dirs = { [".git"] = true, [".jj"] = true }
+
+local function visual_items(picker)
+  local from = vim.fn.line("v")
+  local to = vim.fn.line(".")
+  local items = {}
+
+  for row = math.min(from, to), math.max(from, to) do
+    local item = picker.list:get(picker.list:row2idx(row))
+    if item and item.file then
+      items[#items + 1] = item
+    end
+  end
+
+  vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+
+  return items
+end
+
+local jxa_copy_files = [[
+ObjC.import("AppKit");
+function run(argv) {
+  var pb = $.NSPasteboard.generalPasteboard;
+  pb.clearContents;
+  var urls = $.NSMutableArray.alloc.init;
+  for (var i = 0; i < argv.length; i++) {
+    urls.addObject($.NSURL.fileURLWithPath(argv[i]));
+  }
+  if (!pb.writeObjects(urls)) {
+    throw new Error("NSPasteboard.writeObjects failed");
+  }
+}
+]]
+
+local function collect_delete_targets(picker)
+  local selected = vim.fn.mode():find("^[vV\22]") and visual_items(picker)
+    or picker:selected({ fallback = true })
+  local root = vim.fs.normalize(picker:cwd())
+  local paths = {}
+  local dirs = {}
+  for _, item in ipairs(selected) do
+    local path = Snacks.picker.util.path(item)
+    if path then
+      local normalized = vim.fs.normalize(path)
+      if normalized ~= root then
+        paths[#paths + 1] = path
+        if item.dir or vim.fn.isdirectory(path) == 1 then
+          dirs[#dirs + 1] = vim.fn.fnamemodify(path, ":t")
+        end
+      end
+    end
+  end
+
+  if #paths == 0 then
+    if #selected > 0 then
+      vim.notify("Refusing to delete explorer root", vim.log.levels.WARN)
+    end
+
+    return nil, nil
+  end
+
+  local what
+  if #paths == 1 then
+    local label = vim.fn.fnamemodify(paths[1], ":p:~:.")
+    what = #dirs == 1 and ("directory " .. label) or label
+  elseif #dirs > 0 then
+    local preview = table.concat(vim.list_slice(dirs, 1, 3), ", ")
+    if #dirs > 3 then
+      preview = preview .. ", ..."
+    end
+
+    what = ("%d items (including %d %s: %s)"):format(
+      #paths,
+      #dirs,
+      #dirs == 1 and "directory" or "directories",
+      preview
+    )
+  else
+    what = #paths .. " files"
+  end
+
+  return paths, what
+end
+
+local function find_modified_buffers(paths)
+  local modified = {}
+  local targets = {}
+  for _, path in ipairs(paths) do
+    targets[#targets + 1] = vim.fs.normalize(path)
+  end
+
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
+      local name = vim.api.nvim_buf_get_name(buf)
+      if name ~= "" then
+        local normalized = vim.fs.normalize(name)
+        for _, target in ipairs(targets) do
+          if normalized == target or normalized:find(target .. "/", 1, true) == 1 then
+            modified[#modified + 1] = vim.fn.fnamemodify(name, ":p:~:.")
+            break
+          end
+        end
+      end
+    end
+  end
+
+  return modified
+end
+
+local function explorer_trash(picker)
+  local Actions = require("snacks.explorer.actions")
+  local Tree = require("snacks.explorer.tree")
+
+  local paths, what = collect_delete_targets(picker)
+  if not paths then
+    return
+  end
+
+  local modified = find_modified_buffers(paths)
+  if #modified > 0 then
+    vim.notify(
+      "Save or discard unsaved changes before trashing: " .. table.concat(modified, ", "),
+      vim.log.levels.WARN
+    )
+
+    return
+  end
+
+  Snacks.picker.util.confirm("Move " .. what .. " to Trash?", function()
+    for _, path in ipairs(paths) do
+      local ok, err = Actions.trash(path)
+      if ok then
+        Snacks.bufdelete({ file = path })
+      else
+        Snacks.notify.error("Failed to trash `" .. path .. "`:\n" .. tostring(err))
+      end
+
+      Tree:refresh(vim.fs.dirname(path))
+    end
+
+    picker.list:set_selected()
+    Actions.update(picker)
+  end)
+end
+
+local function explorer_delete(picker)
+  local Actions = require("snacks.explorer.actions")
+  local Tree = require("snacks.explorer.tree")
+
+  local paths, what = collect_delete_targets(picker)
+  if not paths then
+    return
+  end
+
+  local modified = find_modified_buffers(paths)
+  if #modified > 0 then
+    vim.notify(
+      "Save or discard unsaved changes before deleting: " .. table.concat(modified, ", "),
+      vim.log.levels.WARN
+    )
+
+    return
+  end
+
+  Snacks.picker.util.confirm("Permanently delete " .. what .. "?", function()
+    for _, path in ipairs(paths) do
+      local ok, ret = pcall(vim.fn.delete, path, "rf")
+      if ok and ret == 0 then
+        Snacks.bufdelete({ file = path })
+      else
+        Snacks.notify.error(
+          "Failed to delete `"
+            .. path
+            .. "`:\n"
+            .. (type(ret) == "string" and ret or "Unknown error")
+        )
+      end
+
+      Tree:refresh(vim.fs.dirname(path))
+    end
+
+    picker.list:set_selected()
+    Actions.update(picker)
+  end)
+end
+
+local function explorer_yank_files(picker)
+  local selected = vim.fn.mode():find("^[vV\22]") and visual_items(picker)
+    or picker:selected({ fallback = true })
+  if #selected == 0 then
+    return
+  end
+
+  local paths = {}
+  for _, item in ipairs(selected) do
+    local path = Snacks.picker.util.path(item)
+    if path then
+      paths[#paths + 1] = vim.fn.fnamemodify(path, ":p")
+    end
+  end
+
+  if #paths == 0 then
+    return
+  end
+
+  picker.list:set_selected()
+
+  if vim.fn.has("mac") == 1 and vim.fn.executable("osascript") == 1 then
+    local cmd = { "osascript", "-l", "JavaScript", "-e", jxa_copy_files }
+    vim.list_extend(cmd, paths)
+    vim.system(
+      cmd,
+      { text = true },
+      vim.schedule_wrap(function(res)
+        if res.code ~= 0 then
+          vim.notify(
+            "Failed to copy files: " .. vim.trim(res.stderr or "osascript error"),
+            vim.log.levels.ERROR
+          )
+
+          return
+        end
+
+        vim.notify(
+          "Copied " .. #paths .. (#paths == 1 and " file" or " files") .. " to macOS clipboard"
+        )
+      end)
+    )
+
+    return
+  end
+
+  local reg = vim.v.register ~= "" and vim.v.register or "+"
+  vim.fn.setreg(reg, table.concat(paths, "\n"), "l")
+  vim.notify("Yanked " .. #paths .. (#paths == 1 and " path" or " paths"))
+end
+
+local function explorer_oil(picker)
+  local dir = picker:dir()
+  local main = picker.main
+  picker:close()
+
+  if main and vim.api.nvim_win_is_valid(main) then
+    vim.api.nvim_set_current_win(main)
+  end
+
+  require("oil").open(dir)
+end
+
+local function explorer_expand_all(picker)
+  local Actions = require("snacks.explorer.actions")
+  local Tree = require("snacks.explorer.tree")
+
+  local root = Tree:find(picker:cwd())
+  local filter = Tree:filter(picker.opts)
+  local expanded = 0
+  local capped = false
+
+  local function expand_recursive(node)
+    if capped then
+      return
+    end
+
+    node.open = true
+    if not node.expanded then
+      Tree:expand(node)
+    end
+
+    expanded = expanded + 1
+    if expanded >= max_expand_dirs then
+      capped = true
+
+      return
+    end
+
+    local children = vim.tbl_values(node.children)
+    table.sort(children, function(a, b)
+      return a.name < b.name
+    end)
+
+    for _, child in ipairs(children) do
+      if child.dir and not skip_expand_dirs[child.name] and filter(child) then
+        expand_recursive(child)
+        if capped then
+          return
+        end
+      end
+    end
+  end
+
+  expand_recursive(root)
+  Actions.update(picker, { refresh = true })
+
+  if capped then
+    vim.notify(
+      ("Stopped expanding after %d directories"):format(max_expand_dirs),
+      vim.log.levels.WARN
+    )
+  end
+end
+
+local function explorer_open_visual(picker)
+  local Actions = require("snacks.explorer.actions")
+  local Tree = require("snacks.explorer.tree")
+
+  local items = visual_items(picker)
+  if #items == 0 then
+    return
+  end
+
+  local has_files = false
+  local has_dirs = false
+  local has_open_dir = false
+
+  for _, item in ipairs(items) do
+    if item.dir then
+      has_dirs = true
+      if item.open then
+        has_open_dir = true
+      end
+    else
+      has_files = true
+    end
+  end
+
+  if has_dirs then
+    if has_open_dir then
+      for _, item in ipairs(items) do
+        if item.dir and item.open then
+          Tree:close(item.file)
+        end
+      end
+    else
+      for _, item in ipairs(items) do
+        if item.dir and not item.open then
+          Tree:open(item.file)
+        end
+      end
+    end
+
+    Actions.update(picker, { refresh = true })
+  elseif has_files then
+    if picker.main and vim.api.nvim_win_is_valid(picker.main) then
+      vim.api.nvim_set_current_win(picker.main)
+    end
+
+    for _, item in ipairs(items) do
+      if not item.dir then
+        vim.cmd("edit " .. vim.fn.fnameescape(item.file))
+      end
+    end
+  end
+end
+
+local function explorer_confirm(picker, item, action)
+  if vim.fn.mode():find("^[vV\22]") then
+    explorer_open_visual(picker)
+
+    return
+  end
+
+  return require("snacks.explorer.actions").actions.confirm(picker, item, action)
+end
+
+local function input_title_width(title)
+  if type(title) == "string" then
+    return vim.api.nvim_strwidth(title)
+  end
+
+  if type(title) ~= "table" then
+    return 0
+  end
+
+  local width = 0
+
+  for _, chunk in ipairs(title) do
+    local text = type(chunk) == "table" and chunk[1] or chunk
+    if type(text) == "string" then
+      width = width + vim.api.nvim_strwidth(text)
+    end
+  end
+
+  return width
+end
+
 return {
   "snacks.nvim",
   keys = {
     {
       "<leader><space>",
       function()
-        Snacks.picker.smart()
+        Snacks.picker.smart({ cwd = LazyVim.root() })
       end,
       desc = "Smart Open",
     },
     {
+      "<leader>fl",
+      function()
+        local file = vim.api.nvim_buf_get_name(0)
+        if file == "" then
+          Snacks.explorer({ cwd = LazyVim.root() })
+
+          return
+        end
+
+        local explorer = Snacks.explorer.reveal({ file = file })
+        if explorer then
+          explorer:focus()
+        end
+      end,
+      desc = "Reveal File in Explorer",
+    },
+    {
       "<leader>fd",
       function()
-        Snacks.picker.git_diff()
+        require("config.jj").pick_diff()
       end,
-      desc = "Find Diff",
+      desc = "Find Diff (jj / git)",
     },
     {
       "<leader>fB",
       function()
-        Snacks.picker("git_branches")
+        require("config.jj").pick_bookmarks()
       end,
-      desc = "Find Git Branches",
+      desc = "Find Bookmarks / Branches",
     },
     {
       "<leader>gj",
@@ -60,13 +461,13 @@ return {
   ---@type snacks.Config
   opts = {
     image = {
-      enabled = true,
+      enabled = not vim.g.lite_mode and not vim.g.vscode,
       math = {
         enabled = false,
       },
     },
     indent = {
-      enabled = true,
+      enabled = not vim.g.vscode,
       scope = {
         enabled = true,
       },
@@ -82,12 +483,17 @@ return {
       },
     },
     scroll = { enabled = false },
+    words = {
+      modes = { "n", "c" },
+    },
+    explorer = {
+      trash = true,
+    },
     notifier = {
-      -- The default max of 40% cuts notifications to a few words on narrow panes.
-      width = { max = math.max(math.floor(vim.o.columns * 0.4), math.min(48, vim.o.columns - 4)) },
+      width = { min = 24, max = 0.8 },
     },
     dashboard = {
-      width = math.min(60, vim.o.columns - 4),
+      width = math.max(28, math.min(60, vim.o.columns - 4)),
       preset = {
         header = vim.o.columns < 56 and "NEOVIM" or header,
       },
@@ -165,7 +571,7 @@ return {
     picker = {
       previewers = {
         diff = {
-          style = "syntax",
+          style = "fancy",
         },
       },
       layout = {
@@ -179,15 +585,140 @@ return {
       win = {
         input = {
           keys = {
-            -- for ignOre
             ["<a-o>"] = { "toggle_ignored", mode = { "i", "n" } },
-            -- for hIdden
             ["<a-i>"] = { "toggle_hidden", mode = { "i", "n" } },
+          },
+        },
+        list = {
+          keys = {
+            ["<a-o>"] = "toggle_ignored",
+            ["<a-i>"] = "toggle_hidden",
+          },
+        },
+      },
+      layouts = {
+        vertical = {
+          layout = {
+            width = 0.85,
+            min_width = 40,
+            height = 0.85,
+            min_height = 15,
+          },
+        },
+        select = {
+          hidden = { "preview", "input" },
+          auto_hide = { "input" },
+          layout = {
+            width = 0.9,
+            min_width = 30,
+            max_width = 72,
+            border = "rounded",
+          },
+        },
+      },
+      sources = {
+        select = {
+          focus = "list",
+        },
+        files = {
+          exclude = { ".jj" },
+          matcher = { frecency = true, cwd_bonus = true },
+        },
+        grep = {
+          exclude = { ".jj" },
+        },
+        recent = {
+          matcher = { frecency = true, cwd_bonus = true },
+        },
+        buffers = {
+          matcher = { frecency = true, cwd_bonus = true },
+        },
+        projects = {
+          patterns = { ".jj", ".git", "_darcs", ".hg", ".bzr", ".svn", "package.json", "Makefile" },
+        },
+        explorer = {
+          exclude = { ".jj" },
+          matcher = { fuzzy = true },
+          config = function(opts)
+            if not vim.g.lite_mode then
+              require("config.jj").setup_snacks_explorer()
+            end
+
+            return require("snacks.picker.source.explorer").setup(opts)
+          end,
+          layout = {
+            config = function(layout)
+              for _, box in ipairs(layout.layout) do
+                if box.win == "input" then
+                  box.border = "none"
+                  box.title = nil
+                end
+              end
+
+              if vim.o.columns < 65 then
+                layout.layout.position = "float"
+                layout.layout.width = 0.85
+                layout.layout.min_width = 24
+                layout.layout.height = 0.85
+                layout.layout.border = "rounded"
+              else
+                layout.layout.position = "left"
+                layout.layout.width = math.max(24, math.min(40, math.floor(vim.o.columns * 0.4)))
+                layout.layout.min_width = 24
+                layout.layout.height = 0
+                layout.layout.border = "none"
+              end
+            end,
+          },
+          icons = {
+            git = {
+              added = "",
+              modified = "",
+              deleted = "✖",
+              renamed = "󰁕",
+              untracked = "",
+              ignored = " ",
+              staged = "󰱒",
+              unmerged = " ",
+            },
+          },
+          actions = {
+            explorer_confirm = explorer_confirm,
+            explorer_delete = explorer_delete,
+            explorer_expand_all = explorer_expand_all,
+            explorer_oil = explorer_oil,
+            explorer_trash = explorer_trash,
+            explorer_yank_files = explorer_yank_files,
+          },
+          win = {
+            list = {
+              keys = {
+                ["<CR>"] = { "explorer_confirm", mode = { "n", "x" } },
+                ["l"] = { "explorer_confirm", mode = { "n", "x" } },
+                ["d"] = { "explorer_trash", mode = { "n", "x" } },
+                ["D"] = { "explorer_delete", mode = { "n", "x" } },
+                ["Y"] = { "explorer_yank_files", mode = { "n", "x" } },
+                ["-"] = "explorer_oil",
+                ["z"] = "explorer_close_all",
+                ["Z"] = "explorer_expand_all",
+              },
+            },
           },
         },
       },
     },
     styles = {
+      input = {
+        relative = "cursor",
+        row = -3,
+        col = 0,
+        width = function(win)
+          local max_width = math.max(20, vim.o.columns - 4)
+          local desired = math.max(36, input_title_width(win.opts.title) + 2)
+
+          return math.min(desired, max_width)
+        end,
+      },
       notification = {
         wo = {
           winblend = 0,

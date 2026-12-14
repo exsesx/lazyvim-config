@@ -13,7 +13,6 @@ return function(t)
       end
     end
 
-    -- Defaults removed or replaced by the user configuration.
     vim.keymap.set("n", "<leader>l", "<Nop>")
     require("config.keymaps")
   end
@@ -62,7 +61,6 @@ return function(t)
     })
     load_host(false)
 
-    -- Replacing a selection that ends the line must not shift the paste left.
     t.buffer({ "foo bar" })
     vim.fn.setreg('"', "X", "v")
     t.keys("$viw p")
@@ -74,7 +72,6 @@ return function(t)
     t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "foo X baz" })
     t.equal(vim.fn.getreg('"'), "X")
 
-    -- After a backward search, n still moves down and N up.
     t.buffer({ "a x", "b x", "c x" })
     vim.api.nvim_win_set_cursor(0, { 2, 0 })
     t.keys("?x<CR>")
@@ -101,11 +98,9 @@ return function(t)
     t.equal(package.loaded["config.keymaps.other"], nil)
     t.equal(package.loaded["config.keymaps.copy-utils"], nil)
 
-    -- Shared text-editing shortcuts also load in VS Code.
     t.equal(vim.fn.maparg("gh", "n"), "^")
     t.equal(vim.fn.maparg("<leader>d", "x"), '"_d')
 
-    -- J preserves cursor position and supports counts without touching command history.
     t.buffer({ "alpha", "beta", "gamma", "delta" })
     vim.api.nvim_win_set_cursor(0, { 1, 2 })
     local last_cmd = vim.fn.histget(":", -1)
@@ -190,7 +185,6 @@ return function(t)
       return #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})
     end
 
-    -- Add cursors vertically with <M-down>/<M-up> and edit simultaneously.
     t.buffer({ "alpha", "beta", "gamma" })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     t.keys("<M-down><M-down>")
@@ -198,27 +192,23 @@ return function(t)
     t.keys("I> <Esc>")
     t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "> alpha", "> beta", "> gamma" })
 
-    -- <Esc> clears active cursors and resets follow mode without invoking snippet_stop.
     vim.o.follow = true
     t.keys("<Esc>")
     t.equal(mark_count(), 0)
     t.equal(vim.o.follow, false)
     t.equal(snippet_stops, 0)
 
-    -- gQ restores cleared native multicursors, then a second <Esc> hits the fallback.
     t.keys("gQ")
     t.equal(mark_count(), 2)
     t.keys("<Esc><Esc>")
     t.equal(mark_count(), 0)
     t.equal(snippet_stops, 1)
 
-    -- Looking ahead from indentation must not add cursors on the same line.
     t.buffer({ "  value = 1", "  value = 2" })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     t.keys("<C-n>iX<Esc>")
     t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "X  value = 1", "  value = 2" })
 
-    -- <C-n> adds matching word cursors and <C-x> skips the current match.
     t.buffer({ "foo one", "foo two", "foo three", "foo four" })
     vim.api.nvim_win_set_cursor(0, { 1, 1 })
     t.keys("<C-n><C-x>")
@@ -231,7 +221,6 @@ return function(t)
     )
     t.keys("<Esc>")
 
-    -- g<C-n> places cursors on every match in the buffer.
     t.buffer({ "hit a", "miss", "hit b", "hit c" })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     t.keys("g<C-n>")

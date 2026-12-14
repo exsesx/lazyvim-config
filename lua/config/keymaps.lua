@@ -1,4 +1,3 @@
--- LazyVim loads this after its default keymaps on VeryLazy.
 require("config.keymaps.muscle-memory")
 
 if vim.g.vscode then

@@ -1,6 +1,3 @@
--- Ergonomic helpers built on Neovim 0.13's native multicursor (`:help multicursor`).
--- Native defaults remain active: Q, {Visual}Q, zq{motion}, q=, ]C, [C, gQ, <C-LeftMouse>.
-
 local map = vim.keymap.set
 local ns = vim.api.nvim_create_namespace("nvim.multicursor")
 
@@ -81,7 +78,6 @@ local function active_match_pattern()
 
   local pattern = "\\V\\<" .. vim.fn.escape(word, "\\") .. "\\>"
 
-  -- <cword> can look ahead through indentation. Only use a word under the cursor.
   local row1, col0 = unpack(vim.api.nvim_win_get_cursor(0))
   for _, match in ipairs(vim.fn.matchbufline("%", pattern, row1, row1)) do
     local start_col = match.byteidx
@@ -99,14 +95,25 @@ end
 
 local function occupied_positions(include_primary)
   local occupied = {}
+  local count = 0
   for _, mark in ipairs(get_cursors(0)) do
-    occupied[(mark[2] + 1) .. ":" .. mark[3]] = true
+    local key = (mark[2] + 1) .. ":" .. mark[3]
+    if not occupied[key] then
+      occupied[key] = true
+      count = count + 1
+    end
   end
+
   if include_primary then
     local row1, col0 = unpack(vim.api.nvim_win_get_cursor(0))
-    occupied[row1 .. ":" .. col0] = true
+    local key = row1 .. ":" .. col0
+    if not occupied[key] then
+      occupied[key] = true
+      count = count + 1
+    end
   end
-  return occupied
+
+  return occupied, count
 end
 
 local function match_step(direction, keep_current)
@@ -119,51 +126,31 @@ local function match_step(direction, keep_current)
     return
   end
 
-  local matches = vim.fn.matchbufline("%", pattern, 1, "$")
-  if #matches == 0 then
-    return
-  end
-
+  local view = vim.fn.winsaveview()
   local row1, col0 = unpack(vim.api.nvim_win_get_cursor(0))
-  local occupied = occupied_positions(true)
+  local occupied, occupied_count = occupied_positions(true)
+  local flags = direction > 0 and "w" or "bw"
 
-  local ordered = {}
-  if direction > 0 then
-    for _, match in ipairs(matches) do
-      if match.lnum > row1 or (match.lnum == row1 and match.byteidx > col0) then
-        ordered[#ordered + 1] = match
-      end
+  for _ = 1, occupied_count + 1 do
+    local pos = vim.fn.searchpos(pattern, flags)
+    local match_row = pos[1]
+    local match_col0 = pos[2] - 1
+    if match_row == 0 or (match_row == row1 and match_col0 == col0) then
+      break
     end
-    for _, match in ipairs(matches) do
-      if match.lnum < row1 or (match.lnum == row1 and match.byteidx < col0) then
-        ordered[#ordered + 1] = match
-      end
-    end
-  else
-    for i = #matches, 1, -1 do
-      local match = matches[i]
-      if match.lnum < row1 or (match.lnum == row1 and match.byteidx < col0) then
-        ordered[#ordered + 1] = match
-      end
-    end
-    for i = #matches, 1, -1 do
-      local match = matches[i]
-      if match.lnum > row1 or (match.lnum == row1 and match.byteidx > col0) then
-        ordered[#ordered + 1] = match
-      end
-    end
-  end
 
-  for _, match in ipairs(ordered) do
-    local key = match.lnum .. ":" .. match.byteidx
-    if not occupied[key] then
+    if not occupied[match_row .. ":" .. match_col0] then
       if keep_current then
         add_cursor_at(row1 - 1, col0)
       end
-      vim.api.nvim_win_set_cursor(0, { match.lnum, match.byteidx })
+
+      vim.api.nvim_win_set_cursor(0, { match_row, match_col0 })
+
       return
     end
   end
+
+  vim.fn.winrestview(view)
 end
 
 local function match_all()
@@ -197,19 +184,22 @@ map({ "n", "x" }, "<C-n>", function()
   match_step(1, true)
 end, { desc = "Add matching cursor" })
 
-map("n", "g<C-a>", function()
+map({ "n", "x" }, "g<C-a>", function()
   if has_cursors() then
     return "g<C-a>"
   end
 
-  local dial = require("dial.map")
+  local ok, dial = pcall(require, "dial.map")
+  if not ok then
+    return "g<C-a>"
+  end
+
+  local visual = vim.fn.mode():find("^[vV\22]") ~= nil
   local group = (vim.g.dials_by_ft or {})[vim.bo.filetype] or "default"
 
-  return dial.inc_gnormal(group)
+  return visual and dial.inc_gvisual(group) or dial.inc_gnormal(group)
 end, { expr = true, desc = "Number cursors or increment" })
 
--- <C-x> skips a match while cursors exist and otherwise decrements through dial.nvim.
--- lua/plugins/keys.lua removes dial's own lazy <C-x> so loading dial cannot replace this map.
 local function decrement()
   local count = vim.v.count > 0 and tostring(vim.v.count) or ""
   local ok, dial = pcall(require, "dial.map")

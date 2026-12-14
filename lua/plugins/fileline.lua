@@ -1,5 +1,5 @@
 return {
   "lewis6991/fileline.nvim",
-  lazy = false,
+  event = "BufNewFile",
   enabled = not vim.g.vscode,
 }

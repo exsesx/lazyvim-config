@@ -3,14 +3,16 @@ local map = vim.keymap.set
 map("n", "<C-d>", "<C-d>zz", { desc = "Half page down and center" })
 map("n", "<C-u>", "<C-u>zz", { desc = "Half page up and center" })
 
--- Terminal formatting, diagnostics, and rename aliases.
+map("c", "<M-BS>", "<C-w>", { desc = "Delete previous word" })
+map("c", "<C-BS>", "<C-w>", { desc = "Delete previous word" })
+map("c", "<D-BS>", "<C-u>", { desc = "Clear command line" })
+
 map("n", "<leader>ld", "<leader>cd", { desc = "Line Diagnostics", remap = true })
 map({ "n", "x" }, "<leader>lf", "<leader>cf", { desc = "Format", remap = true })
 
 map("n", "<leader>lr", "<leader>cr", { desc = "Rename (inc-rename.nvim)", remap = true })
 map("n", "<leader>lR", "<leader>cR", { desc = "Rename File", remap = true })
 
--- Neovim 0.13 window, buffer-cwd, and persistent/remote session shortcuts.
 map("n", "<leader>wp", function()
   vim.wo.winpinned = not vim.wo.winpinned
   vim.notify(vim.wo.winpinned and "Window pinned" or "Window unpinned", vim.log.levels.INFO)

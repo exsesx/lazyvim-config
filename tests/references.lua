@@ -66,7 +66,6 @@ return function(t)
       t.keys(" xo")
       t.equal(vim.api.nvim_buf_get_name(0), literal)
 
-      -- Supports trimmed whitespace, path:line:col, and file:// URIs with #L fragments.
       t.buffer()
       vim.fn.setreg("+", "  " .. path .. ":3:4\n")
       t.keys(" xo")
