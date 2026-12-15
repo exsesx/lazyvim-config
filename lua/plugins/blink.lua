@@ -51,13 +51,29 @@ return {
       opts.sources = opts.sources or {}
       if type(opts.sources.default) == "table" then
         opts.sources.default = vim.tbl_filter(function(src)
-          return src ~= "dadbod"
+          if src == "dadbod" then
+            return false
+          end
+
+          return not (vim.g.lite_mode and src == "lazydev")
         end, opts.sources.default)
       end
 
       opts.sources.per_filetype = opts.sources.per_filetype or {}
       for _, ft in ipairs(sql_filetypes) do
         opts.sources.per_filetype[ft] = { inherit_defaults = true, "dadbod" }
+      end
+
+      if vim.g.lite_mode then
+        if type(opts.sources.per_filetype.lua) == "table" then
+          opts.sources.per_filetype.lua = vim.tbl_filter(function(src)
+            return src ~= "lazydev"
+          end, opts.sources.per_filetype.lua)
+        end
+
+        if type(opts.sources.providers) == "table" then
+          opts.sources.providers.lazydev = nil
+        end
       end
 
       opts.keymap = vim.tbl_deep_extend("force", opts.keymap or {}, {
@@ -70,9 +86,8 @@ return {
               return false
             end
 
-            local completion_list = require("blink.cmp.completion.list")
             local non_snippet_count = 0
-            for _, item in ipairs(completion_list.items) do
+            for _, item in ipairs(cmp.get_items()) do
               if item.source_id ~= "snippets" then
                 non_snippet_count = non_snippet_count + 1
                 if non_snippet_count > 1 then

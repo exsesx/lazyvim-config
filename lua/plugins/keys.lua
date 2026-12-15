@@ -2,7 +2,7 @@ return {
   {
     "monaqa/dial.nvim",
     optional = true,
-    keys = vim.g.vscode and {} or {
+    keys = {
       { "<C-x>", false, mode = { "n", "v" } },
       { "g<C-a>", false, mode = { "n", "x" } },
     },

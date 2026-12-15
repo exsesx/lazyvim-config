@@ -76,7 +76,7 @@ local function check_native_013()
     vim.g.colors_name == "phase",
     "Expected phase colorscheme, got " .. tostring(vim.g.colors_name)
   )
-  assert(vim.g.loaded_nvim_dir_plugin == 1, "Expected nvim.dir plugin disabled")
+  assert(vim.g.terminal_color_0 == "#444850", "Expected Phase Mocha ANSI palette loaded")
   assert(package.loaded["snacks.statuscolumn"] == nil, "snacks.statuscolumn should not load")
   assert(package.loaded["lualine"] == nil, "lualine should not load")
 

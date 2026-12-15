@@ -1,10 +1,10 @@
 ---
 name: delete-comment
-description: Audit prose code comments, file issues for excuses, move decision records to ADRs, delete comments, and tighten the ratchet.
+description: Audit prose code comments, file issues for excuses, move decision records to ADRs, and delete comments so the zero-comment linter passes.
 disable-model-invocation: true
 ---
 
-Audit prose comments in the repository, resolve each by category, and tighten `.comment-ratchet.json`.
+Audit prose comments in the repository and resolve each by category so `scripts/lint-comments.lua` passes with zero prose comments.
 
 Machine directives (`---@...` LuaLS annotations and `-- stylua: ignore*` formatter directives) are exempt.
 
@@ -31,15 +31,9 @@ Classify every prose comment into exactly one category and apply its action:
 
 Done when every inventoried comment has been categorized and its action completed.
 
-## 3. Tighten ratchet and verify
+## 3. Verify
 
-1. Update `.comment-ratchet.json` to lock in the lower count:
-
-```sh
-nvim --headless -u NONE -i NONE -n -l scripts/lint-comments.lua -- --update
-```
-
-2. Format and run all verification checks:
+Format and run all verification checks:
 
 ```sh
 stylua init.lua colors lua scripts tests
@@ -49,6 +43,6 @@ nvim --headless -u NONE -i NONE -n -l tests/run.lua
 git --no-pager diff --check
 ```
 
-3. Report the category breakdown, filed issue URLs, updated ADR paths, new ratchet count, and exact lines shed.
+Report the category breakdown, filed issue URLs, updated ADR paths, and exact lines shed.
 
-Done when every check exits 0 and `.comment-ratchet.json` reflects the reduced ceiling.
+Done when every check exits 0 with zero prose comments.

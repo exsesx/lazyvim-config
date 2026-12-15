@@ -4,6 +4,7 @@ local M = {}
 
 local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
 local buf_cache = {}
+local search_cache = {}
 
 local mode_map = {
   n = { label = "NORMAL", hl = "Normal" },
@@ -108,11 +109,38 @@ local function get_buf_info(buf)
   return info
 end
 
+local function truncate_cells(str, max_cells)
+  if vim.api.nvim_strwidth(str) <= max_cells then
+    return str
+  end
+
+  local chars = vim.fn.strchars(str)
+  local limit = math.max(max_cells - 1, 1)
+  local out = ""
+
+  for i = 0, chars - 1 do
+    local ch = vim.fn.strcharpart(str, i, 1)
+    if vim.api.nvim_strwidth(out .. ch) > limit then
+      break
+    end
+
+    out = out .. ch
+  end
+
+  return out .. "…"
+end
+
 local function vcs_segment(cols, pill_hl)
+  if cols < 55 then
+    return ""
+  end
+
   local label = jj.label()
   if label ~= "" then
     if cols < 75 then
       label = label:match("^(%S+%s+%S+)") or label
+    elseif cols < 95 then
+      label = truncate_cells(label, 18)
     end
 
     return "%#" .. pill_hl .. "# " .. escape(label) .. " "
@@ -120,8 +148,8 @@ local function vcs_segment(cols, pill_hl)
 
   local branch = vim.b.gitsigns_head or vim.g.gitsigns_head
   if branch and branch ~= "" then
-    if cols < 90 and #branch > 16 then
-      branch = branch:sub(1, 15) .. "…"
+    if cols < 95 then
+      branch = truncate_cells(branch, 16)
     end
 
     return "%#" .. pill_hl .. "#  " .. escape(branch) .. " "
@@ -232,46 +260,41 @@ local function showcmd_segment()
   return "%#PhaseStlDim#" .. escape(str) .. " "
 end
 
-local function search_segment()
+local function search_segment(buf)
   if vim.v.hlsearch == 0 then
+    search_cache.key = nil
+    search_cache.value = ""
+
     return ""
   end
 
-  local ok, count = pcall(vim.fn.searchcount, { maxcount = 999, timeout = 50 })
-  if not ok or type(count) ~= "table" or (count.total or 0) == 0 then
-    return ""
+  local pattern = vim.fn.getreg("/")
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local key = table.concat({
+    buf,
+    vim.api.nvim_buf_get_changedtick(buf),
+    cursor[1],
+    cursor[2],
+    pattern,
+  }, ":")
+  if search_cache.key == key then
+    return search_cache.value
   end
 
-  local total = count.incomplete == 1 and "?"
-    or (count.total > (count.maxcount or 999) and (count.maxcount .. "+") or tostring(count.total))
-
-  return "%#PhaseStlDim#[" .. count.current .. "/" .. total .. "] "
-end
-
-local function ensure_default_highlights()
-  local h = vim.api.nvim_set_hl
-  local fallbacks = {
-    PhaseStlText = { link = "StatusLine", default = true },
-    PhaseStlDim = { link = "Comment", default = true },
-    PhaseStlError = { link = "DiagnosticError", default = true },
-    PhaseStlWarn = { link = "DiagnosticWarn", default = true },
-    PhaseStlInfo = { link = "DiagnosticInfo", default = true },
-    PhaseStlHint = { link = "DiagnosticHint", default = true },
-    PhaseStlAdd = { link = "DiffAdd", default = true },
-    PhaseStlChange = { link = "DiffChange", default = true },
-    PhaseStlDelete = { link = "DiffDelete", default = true },
-    PhaseStlRec = { link = "DiagnosticError", default = true },
-    PhaseStlProgress = { link = "Comment", default = true },
-  }
-  for name, spec in pairs(fallbacks) do
-    h(0, name, spec)
+  local ok, count = pcall(vim.fn.searchcount, { maxcount = 999, timeout = 8 })
+  local value = ""
+  if ok and type(count) == "table" and (count.total or 0) > 0 then
+    local total = count.incomplete == 1 and "?"
+      or (
+        count.total > (count.maxcount or 999) and (count.maxcount .. "+") or tostring(count.total)
+      )
+    value = "%#PhaseStlDim#[" .. count.current .. "/" .. total .. "] "
   end
 
-  for _, mode_name in ipairs({ "Normal", "Insert", "Visual", "Replace", "Command", "Terminal" }) do
-    h(0, "PhaseStlMode" .. mode_name, { link = "StatusLine", default = true })
-    h(0, "PhaseStlModeCap" .. mode_name, { link = "StatusLine", default = true })
-    h(0, "PhaseStlModePill" .. mode_name, { link = "StatusLineNC", default = true })
-  end
+  search_cache.key = key
+  search_cache.value = value
+
+  return value
 end
 
 function M.render()
@@ -311,6 +334,10 @@ function M.render()
 
   if info.path ~= "" then
     local icon = info.icon ~= "" and ("%#" .. info.icon_hl .. "#" .. info.icon .. " ") or ""
+    local display_path = cols < 65
+        and not info.path:match("^[%a][%w+.-]*://")
+        and vim.fs.basename(info.path)
+      or info.path
     local flags = ""
     if vim.bo[buf].modified then
       flags = " [+]"
@@ -321,14 +348,14 @@ function M.render()
     left[#left + 1] = " "
       .. icon
       .. "%<%#PhaseStlText#"
-      .. escape(info.path)
+      .. escape(display_path)
       .. "%#PhaseStlDim#"
       .. flags
   end
 
   local right = {}
 
-  local search = search_segment()
+  local search = search_segment(buf)
   if search ~= "" then
     right[#right + 1] = search
   end
@@ -400,7 +427,6 @@ function M.setup()
   end
 
   M._ready = true
-  ensure_default_highlights()
   jj.setup_autocmds()
 
   vim.o.laststatus = 3

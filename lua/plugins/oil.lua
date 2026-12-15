@@ -12,6 +12,5 @@ return {
       watch_for_changes = true,
       delete_to_trash = true,
     },
-    dependencies = { { "nvim-mini/mini.icons", opts = {} } },
   },
 }

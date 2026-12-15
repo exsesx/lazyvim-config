@@ -4,19 +4,20 @@ vim.g.loaded_python3_provider = 0
 vim.g.loaded_node_provider = 0
 vim.g.loaded_nvim_dir_plugin = 1
 
+if vim.env.TERM_PROGRAM == "rex" and not vim.env.SNACKS_KITTY then
+  vim.env.SNACKS_KITTY = "1"
+end
+
 vim.opt.scrolloff = 10
 vim.opt.scrolloffpad = 1
 
 vim.g.root_spec = { "lsp", { ".jj", ".git", "lua" }, "cwd" }
 
 vim.opt.fillchars = {
-  foldopen = "",
-  foldclose = "",
-  fold = " ",
-  foldsep = " ",
   diff = "╱",
   eob = " ",
   vert = " ",
+  lastline = "·",
 }
 
 vim.opt.list = false
@@ -61,21 +62,20 @@ vim.o.showcmdloc = "statusline"
 vim.opt.shortmess:append("u")
 vim.opt.messagesopt:append({ "timeout:4000", "pager:<CR>", "progress:" })
 
-if not vim.g.vscode then
-  require("config.statusline").setup()
+require("config.statusline").setup()
 
-  local ok, ui2 = pcall(require, "vim._core.ui2")
-  if ok then
-    ui2.enable({
-      enable = true,
-      msg = {
-        targets = "msg",
-      },
-    })
-  end
+local ok, err = pcall(function()
+  require("vim._core.ui2").enable({
+    msg = {
+      targets = "msg",
+    },
+  })
+end)
+if not ok then
+  vim.schedule(function()
+    vim.notify("ui2 unavailable: " .. tostring(err), vim.log.levels.WARN)
+  end)
 end
-
-vim.g.ai_cmp = false
 
 vim.opt.relativenumber = false
 vim.opt.statuscolumn = "%s%=%l "

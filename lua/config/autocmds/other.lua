@@ -1,13 +1,59 @@
-if vim.g.vscode then
-  return
-end
-
 local group = vim.api.nvim_create_augroup("user_other", { clear = true })
 
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
   pattern = "markdown",
   command = "setlocal nospell",
+})
+
+local image_render_modes = { n = true, c = true, t = true }
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = group,
+  pattern = { "markdown", "markdown.mdx", "norg", "org", "rmd" },
+  once = true,
+  callback = function()
+    if vim.g.lite_mode then
+      return
+    end
+
+    local ok_inline, inline = pcall(require, "snacks.image.inline")
+    local ok_placement, placement = pcall(require, "snacks.image.placement")
+    if not (ok_inline and ok_placement) then
+      return
+    end
+
+    local orig_render = placement._render
+    placement._render = function(self, extmarks)
+      if self.opts and self.opts.inline and not image_render_modes[vim.fn.mode():sub(1, 1)] then
+        self.hidden = true
+        if self._state then
+          self._state.hidden = true
+        end
+      end
+
+      if self.hidden and self.opts and self.opts.inline then
+        for _, extmark in ipairs(extmarks) do
+          extmark.virt_lines = nil
+        end
+      end
+
+      return orig_render(self, extmarks)
+    end
+
+    local orig_conceal = inline.conceal
+    inline.conceal = function(self)
+      if not image_render_modes[vim.fn.mode():sub(1, 1)] then
+        for _, img in pairs(self.imgs) do
+          img:hide()
+        end
+
+        return
+      end
+
+      return orig_conceal(self)
+    end
+  end,
 })
 
 vim.api.nvim_create_autocmd("FileType", {
@@ -28,10 +74,12 @@ vim.api.nvim_create_autocmd("BufEnter", {
   end,
 })
 
-vim.api.nvim_create_autocmd("TextPutPost", {
-  group = group,
+local yank_group = vim.api.nvim_create_augroup("lazyvim_highlight_yank", { clear = true })
+
+vim.api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
+  group = yank_group,
   callback = function()
-    vim.hl.hl_op()
+    vim.hl.hl_op({ higroup = "Visual" })
   end,
 })
 

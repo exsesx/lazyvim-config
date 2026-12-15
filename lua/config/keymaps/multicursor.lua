@@ -62,7 +62,7 @@ local function active_match_pattern()
     vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
     vim.api.nvim_win_set_cursor(0, { first_row, math.max(first_col, 0) })
 
-    local pattern = "\\V" .. vim.fn.escape(text, "\\")
+    local pattern = "\\C\\V" .. vim.fn.escape(text, "\\")
     vim.b.mc_match_pattern = pattern
     return pattern
   end
@@ -76,7 +76,7 @@ local function active_match_pattern()
     return nil
   end
 
-  local pattern = "\\V\\<" .. vim.fn.escape(word, "\\") .. "\\>"
+  local pattern = "\\C\\V\\<" .. vim.fn.escape(word, "\\") .. "\\>"
 
   local row1, col0 = unpack(vim.api.nvim_win_get_cursor(0))
   for _, match in ipairs(vim.fn.matchbufline("%", pattern, row1, row1)) do

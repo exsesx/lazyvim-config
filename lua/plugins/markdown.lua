@@ -1,18 +1,47 @@
 return {
   {
     "MeanderingProgrammer/render-markdown.nvim",
-    ft = { "markdown", "norg", "rmd", "org" },
     opts = {
-      file_types = { "markdown", "norg", "rmd", "org" },
-      code = {
-        style = "language",
-        border = "none",
-        disable_background = true,
-        highlight_border = false,
-        sign = true,
+      anti_conceal = {
+        enabled = false,
+      },
+      win_options = {
+        concealcursor = {
+          rendered = "nc",
+        },
+      },
+      sign = {
+        enabled = false,
       },
       heading = {
-        sign = true,
+        position = "inline",
+        icons = { "▌ ", "▍ ", "▎ ", "▏ ", "▏ ", "▏ " },
+      },
+      code = {
+        left_pad = 1,
+        right_pad = 2,
+        language_pad = 1,
+        language_border = " ",
+        inline_pad = 1,
+        highlight_border = false,
+      },
+      checkbox = {
+        enabled = true,
+      },
+      bullet = {
+        icons = { "•", "◦", "▪", "▫" },
+      },
+      pipe_table = {
+        preset = "round",
+        cell = "trimmed",
+      },
+      quote = {
+        icon = "▎",
+      },
+      completions = {
+        blink = {
+          enabled = true,
+        },
       },
     },
   },

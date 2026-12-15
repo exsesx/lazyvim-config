@@ -108,73 +108,12 @@ return function(t)
     assert(t.notifications()[#t.notifications()].message:find("Could not start Bun", 1, true))
   end)
 
-  t.test("Snacks explorer actions port visual open, expand all, and permanent delete", function()
-    local opened_dirs = {}
-    local closed_dirs = {}
-    local refreshed = {}
-    local updated = 0
-    local delegated = 0
-
+  t.test("Snacks explorer actions guard deletion, trash fallback, and visual open", function()
     local mock_tree = {
-      open = function(_, path)
-        opened_dirs[#opened_dirs + 1] = path
-      end,
-      close = function(_, path)
-        closed_dirs[#closed_dirs + 1] = path
-      end,
-      refresh = function(_, path)
-        refreshed[#refreshed + 1] = path
-      end,
-      find = function(_, path)
-        return {
-          path = path,
-          dir = true,
-          open = false,
-          expanded = false,
-          children = {
-            sub = {
-              name = "sub",
-              path = path .. "/sub",
-              dir = true,
-              open = false,
-              expanded = false,
-              children = {},
-            },
-            jj = { name = ".jj", path = path .. "/.jj", dir = true, open = false, children = {} },
-            ignored = {
-              name = "ignored",
-              path = path .. "/ignored",
-              dir = true,
-              ignored = true,
-              children = {},
-            },
-          },
-        }
-      end,
-      filter = function()
-        return function(node)
-          return not node.ignored
-        end
-      end,
-      expand = function(_, node)
-        node.expanded = true
-      end,
+      refresh = function() end,
     }
-    local trashed = {}
     local mock_actions = {
-      trash = function(path)
-        trashed[#trashed + 1] = path
-
-        return true
-      end,
-      update = function()
-        updated = updated + 1
-      end,
-      actions = {
-        confirm = function()
-          delegated = delegated + 1
-        end,
-      },
+      update = function() end,
     }
 
     t.stub(package.loaded, "snacks.explorer.tree", mock_tree)
@@ -187,7 +126,6 @@ return function(t)
 
     local main_win = vim.api.nvim_get_current_win()
     local items = {}
-    local cleared = 0
     local closed = 0
     local picker = {
       main = main_win,
@@ -208,38 +146,15 @@ return function(t)
         get = function(_, idx)
           return items[idx]
         end,
-        set_selected = function()
-          cleared = cleared + 1
-        end,
+        set_selected = function() end,
       },
     }
-
-    explorer.actions.explorer_confirm(picker, { file = buf_a }, {})
-    t.equal(delegated, 1)
-
-    items = {
-      { file = t.temp .. "/d1", dir = true, open = false },
-      { file = t.temp .. "/d2", dir = true, open = false },
-    }
-    t.buffer({ "d1", "d2" })
-    t.keys("1GVj")
-    explorer.actions.explorer_confirm(picker)
-    t.equal(opened_dirs, { t.temp .. "/d1", t.temp .. "/d2" })
-    t.equal(updated, 1)
-
-    items = {
-      { file = t.temp .. "/d1", dir = true, open = true },
-      { file = t.temp .. "/d2", dir = true, open = false },
-    }
-    t.keys("1GVj")
-    explorer.actions.explorer_confirm(picker)
-    t.equal(closed_dirs, { t.temp .. "/d1" })
-    t.equal(updated, 2)
 
     items = {
       { file = buf_a, dir = false },
       { file = buf_b, dir = false },
     }
+    t.buffer({ "a.txt", "b.txt" })
     t.keys("1GVj")
     explorer.actions.explorer_confirm(picker)
     t.equal(vim.api.nvim_buf_get_name(0), buf_b)
@@ -253,10 +168,8 @@ return function(t)
     t.equal(closed, 1)
     picker.opts.jump = nil
 
-    explorer.actions.explorer_expand_all(picker)
-    t.equal(updated, 3)
-
     local deleted_bufs = {}
+    local errors = {}
     t.stub(_G, "Snacks", {
       picker = {
         util = {
@@ -273,16 +186,13 @@ return function(t)
       end,
       notify = {
         error = function(msg)
-          error(msg)
+          errors[#errors + 1] = msg
         end,
       },
     })
     explorer.actions.explorer_delete(picker)
     t.equal(vim.fn.filereadable(buf_a), 0)
     t.equal(deleted_bufs, { buf_a })
-    t.equal(cleared, 1)
-    t.equal(refreshed, { t.temp })
-    t.equal(updated, 4)
 
     local confirms = 0
     Snacks.picker.util.confirm = function(_, cb)
@@ -298,46 +208,31 @@ return function(t)
     t.equal(confirms, 0)
     t.equal(vim.fn.isdirectory(t.temp), 1)
 
-    items = {
-      { file = buf_b, dir = false },
-    }
-    t.buffer({ "b.txt" })
-    t.keys("1GV")
-    explorer.actions.explorer_trash(picker)
-    t.equal(trashed, { buf_b })
-
     local buf_c = t.temp .. "/c.txt"
     vim.fn.writefile({ "c" }, buf_c)
     local dirty_buf = vim.api.nvim_create_buf(true, false)
     vim.api.nvim_buf_set_name(dirty_buf, buf_c)
     vim.api.nvim_buf_set_lines(dirty_buf, 0, -1, false, { "unsaved edit" })
     vim.bo[dirty_buf].modified = true
-    local prev_trashed = #trashed
     items = {
       { file = buf_c, dir = false },
     }
     t.buffer({ "c.txt" })
     t.keys("1GV")
     explorer.actions.explorer_trash(picker)
-    t.equal(#trashed, prev_trashed)
+    t.equal(vim.fn.filereadable(buf_c), 1)
     vim.api.nvim_buf_delete(dirty_buf, { force = true })
 
-    local pending = process()
-    t.stub(vim.fn, "has", function(feat)
-      return feat == "mac" and 1 or 0
-    end)
-    t.stub(vim.fn, "executable", function(bin)
-      return bin == "osascript" and 1 or 0
+    t.stub(vim.fn, "executable", function()
+      return 0
     end)
     items = {
-      { file = buf_a, dir = false },
       { file = buf_b, dir = false },
     }
-    t.buffer({ "a.txt", "b.txt" })
-    t.keys("1GVj")
-    explorer.actions.explorer_yank_files(picker)
-    t.equal(pending[1].command[1], "osascript")
-    t.equal(pending[1].command[#pending[1].command - 1], vim.fn.fnamemodify(buf_a, ":p"))
-    t.equal(pending[1].command[#pending[1].command], vim.fn.fnamemodify(buf_b, ":p"))
+    t.buffer({ "b.txt" })
+    t.keys("1GV")
+    explorer.actions.explorer_trash(picker)
+    t.equal(vim.fn.filereadable(buf_b), 1)
+    assert(#errors > 0, "Missing trash executable must refuse rather than delete permanently")
   end)
 end

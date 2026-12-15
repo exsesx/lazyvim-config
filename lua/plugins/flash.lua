@@ -2,7 +2,6 @@
 
 return {
   "folke/flash.nvim",
-  enabled = not vim.g.vscode,
   event = false,
   keys = {
     {
@@ -16,7 +15,6 @@ return {
     modes = {
       char = {
         enabled = false,
-        autohide = not vim.g.vscode,
       },
     },
   },

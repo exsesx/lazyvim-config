@@ -7,7 +7,7 @@ return {
 
       local gs = require("gitsigns")
       vim.keymap.set("n", "<leader>ghu", gs.stage_hunk, {
-        buffer = buffer,
+        buf = buffer,
         desc = "Toggle Stage Hunk",
       })
     end

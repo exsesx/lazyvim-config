@@ -10,6 +10,13 @@ local header = [[
 
 local max_expand_dirs = 200
 local skip_expand_dirs = { [".git"] = true, [".jj"] = true }
+local no_indent_filetypes = {
+  markdown = true,
+  ["markdown.mdx"] = true,
+  norg = true,
+  org = true,
+  rmd = true,
+}
 
 local function visual_items(picker)
   local from = vim.fn.line("v")
@@ -118,7 +125,28 @@ local function find_modified_buffers(paths)
   return modified
 end
 
-local function explorer_trash(picker)
+local function trash_path(path)
+  if vim.fn.executable("trash") ~= 1 then
+    return false, "`trash` executable not found on PATH"
+  end
+
+  local ok, res = pcall(function()
+    return vim.system({ "trash", path }, { text = true }):wait()
+  end)
+  if not ok then
+    return false, tostring(res)
+  end
+
+  if res.code ~= 0 then
+    local err = vim.trim((res.stderr or "") .. "\n" .. (res.stdout or ""))
+
+    return false, err ~= "" and err or ("trash exited with code " .. tostring(res.code))
+  end
+
+  return true
+end
+
+local function explorer_remove(picker, permanent)
   local Actions = require("snacks.explorer.actions")
   local Tree = require("snacks.explorer.tree")
 
@@ -127,23 +155,36 @@ local function explorer_trash(picker)
     return
   end
 
+  local verb = permanent and "deleting" or "trashing"
   local modified = find_modified_buffers(paths)
   if #modified > 0 then
     vim.notify(
-      "Save or discard unsaved changes before trashing: " .. table.concat(modified, ", "),
+      "Save or discard unsaved changes before " .. verb .. ": " .. table.concat(modified, ", "),
       vim.log.levels.WARN
     )
 
     return
   end
 
-  Snacks.picker.util.confirm("Move " .. what .. " to Trash?", function()
+  local prompt = permanent and ("Permanently delete " .. what .. "?")
+    or ("Move " .. what .. " to Trash?")
+
+  Snacks.picker.util.confirm(prompt, function()
     for _, path in ipairs(paths) do
-      local ok, err = Actions.trash(path)
+      local ok, err
+      if permanent then
+        local call_ok, ret = pcall(vim.fn.delete, path, "rf")
+        ok = call_ok and ret == 0
+        err = type(ret) == "string" and ret or "Unknown error"
+      else
+        ok, err = trash_path(path)
+      end
+
       if ok then
         Snacks.bufdelete({ file = path })
       else
-        Snacks.notify.error("Failed to trash `" .. path .. "`:\n" .. tostring(err))
+        local action_name = permanent and "delete" or "trash"
+        Snacks.notify.error("Failed to " .. action_name .. " `" .. path .. "`:\n" .. tostring(err))
       end
 
       Tree:refresh(vim.fs.dirname(path))
@@ -154,45 +195,12 @@ local function explorer_trash(picker)
   end)
 end
 
+local function explorer_trash(picker)
+  return explorer_remove(picker, false)
+end
+
 local function explorer_delete(picker)
-  local Actions = require("snacks.explorer.actions")
-  local Tree = require("snacks.explorer.tree")
-
-  local paths, what = collect_delete_targets(picker)
-  if not paths then
-    return
-  end
-
-  local modified = find_modified_buffers(paths)
-  if #modified > 0 then
-    vim.notify(
-      "Save or discard unsaved changes before deleting: " .. table.concat(modified, ", "),
-      vim.log.levels.WARN
-    )
-
-    return
-  end
-
-  Snacks.picker.util.confirm("Permanently delete " .. what .. "?", function()
-    for _, path in ipairs(paths) do
-      local ok, ret = pcall(vim.fn.delete, path, "rf")
-      if ok and ret == 0 then
-        Snacks.bufdelete({ file = path })
-      else
-        Snacks.notify.error(
-          "Failed to delete `"
-            .. path
-            .. "`:\n"
-            .. (type(ret) == "string" and ret or "Unknown error")
-        )
-      end
-
-      Tree:refresh(vim.fs.dirname(path))
-    end
-
-    picker.list:set_selected()
-    Actions.update(picker)
-  end)
+  return explorer_remove(picker, true)
 end
 
 local function explorer_yank_files(picker)
@@ -377,6 +385,85 @@ local function explorer_confirm(picker, item, action)
   return require("snacks.explorer.actions").actions.confirm(picker, item, action)
 end
 
+local explorer_toggle_ns = vim.api.nvim_create_namespace("user_snacks_explorer_toggles")
+local explorer_toggle_order = { "hidden", "ignored", "follow", "modified", "regex" }
+
+local function render_explorer_toggles(picker)
+  if not (picker and picker.input and picker.input.win and picker.input.win:buf_valid()) then
+    return
+  end
+
+  local buf = picker.input.win.buf
+  local chunks = {}
+
+  for _, name in ipairs(explorer_toggle_order) do
+    local toggle = picker.opts.toggles and picker.opts.toggles[name]
+    if toggle then
+      local spec = type(toggle) == "string" and { icon = toggle } or toggle
+      local want = spec.value == nil and true or spec.value
+      if spec.enabled ~= false and picker.opts[name] == want and spec.icon then
+        local hl = "SnacksPickerToggle"
+          .. table.concat(vim.tbl_map(function(part)
+            return part:sub(1, 1):upper() .. part:sub(2)
+          end, vim.split(name, "_")))
+
+        chunks[#chunks + 1] = { " " .. spec.icon .. " ", hl }
+        chunks[#chunks + 1] = { " ", "SnacksPickerInput" }
+      end
+    end
+  end
+
+  if #chunks == 0 then
+    vim.api.nvim_buf_del_extmark(buf, explorer_toggle_ns, 1)
+
+    return
+  end
+
+  vim.api.nvim_buf_set_extmark(buf, explorer_toggle_ns, 0, 0, {
+    id = 1,
+    virt_text = chunks,
+    virt_text_pos = "right_align",
+    priority = 5000,
+  })
+end
+
+local function picker_trouble_open(picker)
+  local ok, trouble_snacks = pcall(require, "trouble.sources.snacks")
+  if not ok then
+    return Snacks.picker.actions.qflist(picker)
+  end
+
+  local selected = picker:selected()
+  local raw = #selected > 0 and selected or picker:items()
+  local next_items = {}
+
+  for _, item in ipairs(raw) do
+    if not item.dir then
+      local path = Snacks.picker.util.path(item)
+      local valid_buf = type(item.buf) == "number" and vim.api.nvim_buf_is_valid(item.buf)
+      if path and path ~= "" and vim.fn.isdirectory(path) == 0 then
+        local normalized = path == item.file and item
+          or vim.tbl_extend("force", {}, item, { file = path })
+        next_items[#next_items + 1] = trouble_snacks.item(normalized)
+      elseif valid_buf then
+        next_items[#next_items + 1] = trouble_snacks.item(item)
+      end
+    end
+  end
+
+  if #next_items == 0 then
+    Snacks.notify.warn("No files to send to Trouble")
+
+    return
+  end
+
+  trouble_snacks.items = next_items
+  picker:close()
+  vim.schedule(function()
+    require("trouble").open({ mode = trouble_snacks.mode() })
+  end)
+end
+
 local function input_title_width(title)
   if type(title) == "string" then
     return vim.api.nvim_strwidth(title)
@@ -465,25 +552,25 @@ return {
   ---@type snacks.Config
   opts = {
     image = {
-      enabled = not vim.g.lite_mode and not vim.g.vscode,
+      enabled = not vim.g.lite_mode,
+      doc = {
+        max_width = 60,
+        max_height = 24,
+      },
       math = {
         enabled = false,
       },
     },
     indent = {
-      enabled = not vim.g.vscode,
+      enabled = true,
+      filter = function(buf)
+        return vim.g.snacks_indent ~= false
+          and vim.b[buf].snacks_indent ~= false
+          and vim.bo[buf].buftype == ""
+          and not no_indent_filetypes[vim.bo[buf].filetype]
+      end,
       scope = {
         enabled = true,
-      },
-      chunk = {
-        enabled = false,
-        char = {
-          corner_top = "╭",
-          corner_bottom = "╰",
-          horizontal = "─",
-          vertical = "│",
-          arrow = "─",
-        },
       },
     },
     scroll = { enabled = false },
@@ -491,6 +578,7 @@ return {
       modes = { "n", "c" },
     },
     explorer = {
+      enabled = true,
       trash = true,
     },
     notifier = {
@@ -586,17 +674,31 @@ return {
           filename_first = true,
         },
       },
+      toggles = {
+        follow = " f",
+        hidden = " h",
+        ignored = " i",
+        modified = " m",
+        regex = { icon = " R", value = false },
+      },
+      actions = {
+        trouble_open = picker_trouble_open,
+      },
       win = {
         input = {
           keys = {
             ["<a-o>"] = { "toggle_ignored", mode = { "i", "n" } },
             ["<a-i>"] = { "toggle_hidden", mode = { "i", "n" } },
+            ["<a-t>"] = { "trouble_open", mode = { "i", "n" } },
+            ["<c-q>"] = { "trouble_open", mode = { "i", "n" } },
           },
         },
         list = {
           keys = {
             ["<a-o>"] = "toggle_ignored",
             ["<a-i>"] = "toggle_hidden",
+            ["<a-t>"] = "trouble_open",
+            ["<c-q>"] = "trouble_open",
           },
         },
       },
@@ -642,12 +744,21 @@ return {
         },
         explorer = {
           exclude = { ".jj" },
-          matcher = { fuzzy = true },
-          config = function(opts)
-            if not vim.g.lite_mode then
-              require("config.jj").setup_snacks_explorer()
+          on_show = function(picker)
+            if not picker._explorer_toggle_hook then
+              picker._explorer_toggle_hook = true
+              local update_titles = picker.update_titles
+              picker.update_titles = function(self, ...)
+                local ret = update_titles(self, ...)
+                render_explorer_toggles(self)
+
+                return ret
+              end
             end
 
+            render_explorer_toggles(picker)
+          end,
+          config = function(opts)
             opts = require("snacks.picker.source.explorer").setup(opts)
 
             local base_layout = opts.layout
@@ -713,6 +824,7 @@ return {
                 ["l"] = { "explorer_confirm", mode = { "n", "x" } },
                 ["d"] = { "explorer_trash", mode = { "n", "x" } },
                 ["D"] = { "explorer_delete", mode = { "n", "x" } },
+                ["s"] = { function() end, mode = { "n", "x" } },
                 ["Y"] = { "explorer_yank_files", mode = { "n", "x" } },
                 ["-"] = "explorer_oil",
                 ["z"] = "explorer_close_all",

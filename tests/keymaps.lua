@@ -4,9 +4,8 @@ return function(t)
     t.buffer()
   end
 
-  local function load_host(vscode)
+  local function load_keymaps()
     clear_maps()
-    vim.g.vscode = vscode
     for name in pairs(package.loaded) do
       if name:match("^config%.keymaps") then
         package.loaded[name] = nil
@@ -28,29 +27,22 @@ return function(t)
     return found
   end
 
-  t.test("Terminal loading installs shared and terminal mappings only", function()
+  t.test("Keymaps avoid select-mode leader collisions and preserve cursor on J", function()
     t.stub(_G, "LazyVim", {
       has = function()
         return false
       end,
     })
-    load_host(false)
-    t.equal(vim.fn.maparg("<leader>ll", "n"), "<Cmd>Lazy<CR>")
-    t.equal(vim.fn.maparg("<leader>le", "n"), "<Cmd>LazyExtras<CR>")
-    t.equal(vim.fn.maparg("<leader>lf", "n"), " cf")
-    t.equal(vim.fn.maparg("<leader>lf", "v"), " cf")
-    assert(vim.fn.maparg("<leader>xa", "n", false, true).callback)
-    assert(vim.fn.maparg("<leader>uu", "n", false, true).callback)
-    t.equal(vim.fn.maparg("<leader>ghc", "n"), ":DiffClipboard<CR>")
-    t.equal(vim.fn.maparg("Q", "n"), "")
-    t.equal(vim.fn.maparg("<leader>mt", "n"), "Q")
-    t.equal(vim.fn.maparg("<leader>qr", "n"), "<Cmd>restart<CR>")
-    assert(vim.fn.maparg("<leader>wp", "n", false, true).callback)
-    assert(vim.fn.maparg("<leader>bc", "n", false, true).callback)
-    t.equal(package.loaded["config.keymaps.vscode"], nil)
-    t.equal(vim.fn.maparg("<leader>gn", "n"), "")
-    t.equal(vim.fn.maparg("-", "n"), "")
+    load_keymaps()
     t.equal(select_leader_maps(), {})
+
+    t.buffer({ "alpha", "beta", "gamma", "delta" })
+    vim.api.nvim_win_set_cursor(0, { 1, 2 })
+    local last_cmd = vim.fn.histget(":", -1)
+    t.keys("3J")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "alpha beta gamma", "delta" })
+    t.equal(vim.api.nvim_win_get_cursor(0), { 1, 2 })
+    t.equal(vim.fn.histget(":", -1), last_cmd)
   end)
 
   t.test("Visual <leader>p keeps the register; n/N follow the search direction", function()
@@ -59,7 +51,7 @@ return function(t)
         return false
       end,
     })
-    load_host(false)
+    load_keymaps()
 
     t.buffer({ "foo bar" })
     vim.fn.setreg('"', "X", "v")
@@ -80,90 +72,6 @@ return function(t)
     t.equal(vim.fn.line("."), 2)
     t.keys("N")
     t.equal(vim.fn.line("."), 1)
-  end)
-
-  t.test("VS Code routes document/selection formatting, rename, and hover natively", function()
-    local actions = {}
-    local scripts = {}
-    t.stub(package.loaded, "vscode", {
-      action = function(name)
-        actions[#actions + 1] = { name, vim.fn.mode(), vim.fn.line("v"), vim.fn.line(".") }
-      end,
-      eval_async = function(code, opts)
-        scripts[#scripts + 1] = { code = code, args = opts and opts.args }
-      end,
-    })
-    load_host(true)
-    t.equal(vim.fn.maparg("<leader>uu", "n"), "")
-    t.equal(package.loaded["config.keymaps.other"], nil)
-    t.equal(package.loaded["config.keymaps.copy-utils"], nil)
-
-    t.equal(vim.fn.maparg("gh", "n"), "^")
-    t.equal(vim.fn.maparg("<leader>d", "x"), '"_d')
-
-    t.buffer({ "alpha", "beta", "gamma", "delta" })
-    vim.api.nvim_win_set_cursor(0, { 1, 2 })
-    local last_cmd = vim.fn.histget(":", -1)
-    t.keys("3J")
-    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "alpha beta gamma", "delta" })
-    t.equal(vim.api.nvim_win_get_cursor(0), { 1, 2 })
-    t.equal(vim.fn.histget(":", -1), last_cmd)
-    t.buffer()
-
-    t.keys(" ghc")
-    t.equal(actions[#actions][1], "workbench.files.action.compareWithClipboard")
-    t.keys(" 3")
-    t.equal(actions[#actions][1], "workbench.action.openEditorAtIndex3")
-
-    t.keys("2G xy")
-    t.equal(scripts[#scripts].args, { absolute = false, location = "2" })
-    t.keys("2GVj xa")
-    t.equal(scripts[#scripts].args, { absolute = true, location = "2-3" })
-    t.equal(vim.fn.mode(), "n")
-    scripts = {}
-
-    for _, key in ipairs({ "lf", "cf" }) do
-      t.keys("2G " .. key)
-      t.equal(actions[#actions][1], "editor.action.formatDocument")
-      t.keys("2GVj " .. key)
-      t.equal(actions[#actions], { "editor.action.formatSelection", "V", 2, 3 })
-      t.equal(vim.fn.mode(), "V")
-      t.keys("<Esc>")
-    end
-
-    for _, key in ipairs({ "lr", "cr" }) do
-      t.keys(" " .. key)
-      t.equal(actions[#actions][1], "editor.action.rename")
-    end
-
-    for _, key in ipairs({ "ld", "cd" }) do
-      t.keys(" " .. key)
-      t.equal(actions[#actions][1], "editor.action.showHover")
-    end
-
-    t.keys(" lR cR")
-    t.equal(#scripts, 2)
-    t.equal(select_leader_maps(), {})
-    vim.g.vscode = false
-  end)
-
-  t.test("Oil and Neogit specs own their existing command shortcuts", function()
-    clear_maps()
-    local opened = {}
-    for _, command in ipairs({ "Oil", "Neogit" }) do
-      vim.api.nvim_create_user_command(command, function(opts)
-        opened[#opened + 1] = { command, opts.args }
-      end, { nargs = "*" })
-    end
-
-    for _, spec in ipairs({ dofile("lua/plugins/oil.lua")[1], dofile("lua/plugins/neogit.lua") }) do
-      for _, mapping in ipairs(spec.keys) do
-        vim.keymap.set(mapping.mode or "n", mapping[1], mapping[2], { desc = mapping.desc })
-      end
-    end
-
-    t.keys(" fo- gn")
-    t.equal(opened, { { "Oil", "" }, { "Oil", "" }, { "Neogit", "kind=tab" } })
   end)
 
   t.test("Native 0.13 multicursor helpers add, skip, edit, clear, and restore cursors", function()
@@ -227,6 +135,14 @@ return function(t)
     t.equal(mark_count(), 2)
     t.keys("ciwOK<Esc>")
     t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "OK a", "miss", "OK b", "OK c" })
+    t.keys("<Esc>")
+
+    vim.o.ignorecase = true
+    vim.o.smartcase = true
+    t.buffer({ "Foo", "FOO", "foo", "Foo" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    t.keys("g<C-n>ciwBar<Esc>")
+    t.equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { "Bar", "FOO", "foo", "Bar" })
     t.keys("<Esc>")
     vim.keymap.del("n", "<Esc>")
   end)

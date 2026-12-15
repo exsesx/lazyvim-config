@@ -30,7 +30,6 @@ function M.load(flavour)
   apply({
     Normal = { fg = c.text, bg = none },
     NormalNC = { fg = c.text, bg = none },
-    NormalSB = { fg = c.text, bg = none },
     NormalFloat = { fg = c.text, bg = none },
     FloatBorder = { fg = c.blue, bg = none },
     FloatTitle = { fg = c.subtext0, bg = none },
@@ -44,13 +43,11 @@ function M.load(flavour)
     lCursor = { fg = c.base, bg = c.blue },
     CursorIM = { fg = c.base, bg = c.blue },
     TermCursor = { fg = c.base, bg = c.blue },
-    TermCursorNC = { fg = c.base, bg = c.overlay2 },
     CursorColumn = { bg = c.cursorline },
     CursorLine = { bg = c.cursorline },
     CursorLineNr = { fg = c.lavender },
     LineNr = { fg = c.surface1 },
     SignColumn = { fg = c.surface1 },
-    SignColumnSB = { fg = c.surface1, bg = none },
     FoldColumn = { fg = c.overlay0 },
     Folded = { fg = c.blue, bg = none },
 
@@ -60,7 +57,6 @@ function M.load(flavour)
     NonText = { fg = c.overlay0 },
     SpecialKey = { link = "NonText" },
     Whitespace = { fg = c.surface1 },
-    VertSplit = { fg = c.surface1 },
     WinSeparator = { fg = c.surface1 },
     WinBar = { fg = c.rosewater, bg = none },
     WinBarNC = { link = "WinBar" },
@@ -123,7 +119,6 @@ function M.load(flavour)
     LspCodeLens = { fg = c.overlay0 },
     LspCodeLensSeparator = { link = "LspCodeLens" },
     LspInlayHint = { fg = c.overlay0, bg = none },
-    LspInfoBorder = { link = "FloatBorder" },
 
     DiagnosticError = { fg = c.red, bg = none },
     DiagnosticWarn = { fg = c.yellow, bg = none },
@@ -131,35 +126,11 @@ function M.load(flavour)
     DiagnosticHint = { fg = c.teal, bg = none },
     DiagnosticOk = { fg = c.green, bg = none },
 
-    DiagnosticVirtualTextError = { fg = c.red, bg = none },
-    DiagnosticVirtualTextWarn = { fg = c.yellow, bg = none },
-    DiagnosticVirtualTextInfo = { fg = c.sky, bg = none },
-    DiagnosticVirtualTextHint = { fg = c.teal, bg = none },
-    DiagnosticVirtualTextOk = { fg = c.green, bg = none },
-
-    DiagnosticVirtualLinesError = { fg = c.red, bg = none },
-    DiagnosticVirtualLinesWarn = { fg = c.yellow, bg = none },
-    DiagnosticVirtualLinesInfo = { fg = c.sky, bg = none },
-    DiagnosticVirtualLinesHint = { fg = c.teal, bg = none },
-    DiagnosticVirtualLinesOk = { fg = c.green, bg = none },
-
     DiagnosticUnderlineError = { sp = c.red, underline = true },
     DiagnosticUnderlineWarn = { sp = c.yellow, underline = true },
     DiagnosticUnderlineInfo = { sp = c.sky, underline = true },
     DiagnosticUnderlineHint = { sp = c.teal, underline = true },
     DiagnosticUnderlineOk = { sp = c.green, underline = true },
-
-    DiagnosticFloatingError = { fg = c.red },
-    DiagnosticFloatingWarn = { fg = c.yellow },
-    DiagnosticFloatingInfo = { fg = c.sky },
-    DiagnosticFloatingHint = { fg = c.teal },
-    DiagnosticFloatingOk = { fg = c.green },
-
-    DiagnosticSignError = { fg = c.red },
-    DiagnosticSignWarn = { fg = c.yellow },
-    DiagnosticSignInfo = { fg = c.sky },
-    DiagnosticSignHint = { fg = c.teal },
-    DiagnosticSignOk = { fg = c.green },
   })
 
   apply({
@@ -224,32 +195,12 @@ function M.load(flavour)
     DiffDelete = { bg = blend(c.red, c.base, 0.18) },
     DiffText = { bg = blend(c.blue, c.base, 0.30) },
 
-    healthError = { fg = c.red },
-    healthSuccess = { fg = c.teal },
-    healthWarning = { fg = c.yellow },
-
     rainbow1 = { fg = c.red },
     rainbow2 = { fg = c.peach },
     rainbow3 = { fg = c.yellow },
     rainbow4 = { fg = c.green },
     rainbow5 = { fg = c.sapphire },
     rainbow6 = { fg = c.lavender },
-
-    markdownHeadingDelimiter = { fg = c.peach },
-    markdownCode = { fg = c.flamingo },
-    markdownCodeBlock = { fg = c.flamingo },
-    markdownLinkText = { fg = c.blue, underline = true },
-    markdownH1 = { link = "rainbow1" },
-    markdownH2 = { link = "rainbow2" },
-    markdownH3 = { link = "rainbow3" },
-    markdownH4 = { link = "rainbow4" },
-    markdownH5 = { link = "rainbow5" },
-    markdownH6 = { link = "rainbow6" },
-    htmlH1 = { fg = c.pink },
-    htmlH2 = { fg = c.blue },
-    mkdCodeDelimiter = { fg = c.text, bg = c.base },
-    mkdCodeStart = { fg = c.flamingo },
-    mkdCodeEnd = { fg = c.flamingo },
   })
 
   apply({
@@ -258,66 +209,34 @@ function M.load(flavour)
     ["@variable.parameter"] = { fg = c.maroon },
     ["@variable.member"] = { fg = c.lavender },
 
-    ["@constant"] = { link = "Constant" },
     ["@constant.builtin"] = { fg = c.peach },
-    ["@constant.macro"] = { link = "Macro" },
     ["@module"] = { fg = c.yellow },
-    ["@label"] = { link = "Label" },
 
-    ["@string"] = { link = "String" },
     ["@string.documentation"] = { fg = c.teal },
     ["@string.regexp"] = { fg = c.pink },
     ["@string.escape"] = { fg = c.pink },
-    ["@string.special"] = { link = "Special" },
     ["@string.special.path"] = { link = "Special" },
     ["@string.special.symbol"] = { fg = c.flamingo },
     ["@string.special.url"] = { fg = c.blue, underline = true },
     ["@punctuation.delimiter.regex"] = { link = "@string.regexp" },
 
-    ["@character"] = { link = "Character" },
-    ["@character.special"] = { link = "SpecialChar" },
-    ["@boolean"] = { link = "Boolean" },
-    ["@number"] = { link = "Number" },
-    ["@number.float"] = { link = "Float" },
-
-    ["@type"] = { link = "Type" },
     ["@type.builtin"] = { fg = c.mauve },
-    ["@type.definition"] = { link = "Type" },
     ["@attribute"] = { link = "Constant" },
     ["@property"] = { fg = c.lavender },
 
-    ["@function"] = { link = "Function" },
     ["@function.builtin"] = { fg = c.peach },
-    ["@function.call"] = { link = "Function" },
     ["@function.macro"] = { fg = c.pink },
-    ["@function.method"] = { link = "Function" },
-    ["@function.method.call"] = { link = "Function" },
     ["@constructor"] = { fg = c.yellow },
-    ["@operator"] = { link = "Operator" },
 
-    ["@keyword"] = { link = "Keyword" },
-    ["@keyword.modifier"] = { link = "Keyword" },
-    ["@keyword.type"] = { link = "Keyword" },
-    ["@keyword.coroutine"] = { link = "Keyword" },
     ["@keyword.function"] = { fg = c.mauve },
     ["@keyword.operator"] = { fg = c.mauve },
-    ["@keyword.import"] = { link = "Include" },
-    ["@keyword.repeat"] = { link = "Repeat" },
     ["@keyword.return"] = { fg = c.mauve },
     ["@keyword.debug"] = { link = "Exception" },
-    ["@keyword.exception"] = { link = "Exception" },
-    ["@keyword.conditional"] = { link = "Conditional" },
     ["@keyword.conditional.ternary"] = { link = "Operator" },
-    ["@keyword.directive"] = { link = "PreProc" },
-    ["@keyword.directive.define"] = { link = "Define" },
     ["@keyword.export"] = { fg = c.mauve },
 
-    ["@punctuation.delimiter"] = { link = "Delimiter" },
     ["@punctuation.bracket"] = { fg = c.overlay2 },
-    ["@punctuation.special"] = { link = "Special" },
 
-    ["@comment"] = { link = "Comment" },
-    ["@comment.documentation"] = { link = "Comment" },
     ["@comment.note"] = { link = "TodoFgNote" },
     ["@comment.warning"] = { link = "TodoFgWarn" },
     ["@comment.todo"] = { link = "TodoFgTODO" },
@@ -328,7 +247,6 @@ function M.load(flavour)
     ["@markup.strong"] = { fg = c.red, bold = true },
     ["@markup.italic"] = { fg = c.red, italic = true },
     ["@markup.strikethrough"] = { fg = c.text, strikethrough = true },
-    ["@markup.underline"] = { link = "Underlined" },
     ["@markup.heading"] = { fg = c.blue },
     ["@markup.heading.1.markdown"] = { link = "rainbow1" },
     ["@markup.heading.2.markdown"] = { link = "rainbow2" },
@@ -357,7 +275,6 @@ function M.load(flavour)
     ["@tag.builtin"] = { fg = c.blue },
     ["@tag.attribute"] = { fg = c.yellow },
     ["@tag.delimiter"] = { fg = c.teal },
-    ["@error"] = { link = "Error" },
 
     ["@function.builtin.bash"] = { fg = c.red },
     ["@variable.parameter.bash"] = { fg = c.green },
@@ -389,7 +306,7 @@ function M.load(flavour)
     ["@lsp.typemod.function.builtin"] = { link = "@function.builtin" },
   })
 
-  local md_alpha = c.is_light and 0.15 or 0.28
+  local md_alpha = c.is_light and 0.10 or 0.12
   local rainbow = { c.red, c.peach, c.yellow, c.green, c.sapphire, c.lavender }
 
   apply({
@@ -481,9 +398,8 @@ function M.load(flavour)
     SnacksPickerInputBorder = { link = "SnacksPickerBorder" },
     SnacksPickerInput = { link = "NormalFloat" },
     SnacksPickerPrompt = { fg = c.flamingo },
-    SnacksPickerMatch = { fg = c.blue },
-    SnacksPickerSelected = { fg = c.text, bg = c.surface0 },
     SnacksPickerListCursorLine = { bg = c.surface0 },
+    SnacksPickerToggle = { fg = c.sky, bg = c.is_light and c.cursorline or c.surface0, bold = true },
 
     GitSignsAdd = { fg = c.green },
     GitSignsChange = { fg = c.yellow },
@@ -592,16 +508,11 @@ function M.load(flavour)
     NeogitTagDistance = { fg = c.blue },
     NeogitWinSeparator = { link = "WinSeparator" },
 
-    RenderMarkdownCode = { bg = c.mantle },
-    RenderMarkdownCodeInline = { bg = c.surface0 },
+    RenderMarkdownCode = { bg = blend(c.cursorline, c.base, 0.70) },
+    RenderMarkdownCodeInline = { bg = c.cursorline },
     RenderMarkdownBullet = { fg = c.sky },
-    RenderMarkdownTableHead = { fg = c.blue },
-    RenderMarkdownTableRow = { fg = c.lavender },
-    RenderMarkdownSuccess = { fg = c.green },
-    RenderMarkdownInfo = { fg = c.sky },
-    RenderMarkdownHint = { fg = c.teal },
-    RenderMarkdownWarn = { fg = c.yellow },
-    RenderMarkdownError = { fg = c.red },
+    RenderMarkdownTableHead = { link = "FloatBorder" },
+    RenderMarkdownTableRow = { link = "FloatBorder" },
 
     WhichKey = { link = "NormalFloat" },
     WhichKeyBorder = { link = "FloatBorder" },
@@ -629,20 +540,6 @@ function M.load(flavour)
     TroubleNormal = { fg = c.text, bg = none },
     TroubleNormalNC = { link = "TroubleNormal" },
 
-    MasonHeader = { fg = c.lavender, bg = none },
-    MasonHeaderSecondary = { fg = c.blue, bg = none },
-    MasonHighlight = { fg = c.green },
-    MasonHighlightBlock = { fg = c.green, bg = none },
-    MasonHighlightBlockBold = { fg = c.blue, bg = none },
-    MasonHighlightSecondary = { fg = c.mauve },
-    MasonHighlightBlockSecondary = { fg = c.blue, bg = none },
-    MasonHighlightBlockBoldSecondary = { fg = c.lavender, bg = none },
-    MasonMuted = { fg = c.overlay0 },
-    MasonMutedBlock = { fg = c.overlay0, bg = none },
-    MasonMutedBlockBold = { fg = c.base, bg = c.yellow },
-    MasonError = { fg = c.red },
-    MasonHeading = { fg = c.lavender },
-
     MiniIconsAzure = { fg = c.sapphire },
     MiniIconsBlue = { fg = c.blue },
     MiniIconsCyan = { fg = c.teal },
@@ -659,58 +556,6 @@ function M.load(flavour)
     DapBreakpointRejected = { fg = c.mauve },
     DapLogPoint = { fg = c.sky },
     DapStopped = { fg = c.maroon },
-    DapUIScope = { fg = c.sky },
-    DapUIType = { fg = c.mauve },
-    DapUIValue = { fg = c.sky },
-    DapUIVariable = { fg = c.text },
-    DapUIModifiedValue = { fg = c.peach },
-    DapUIDecoration = { fg = c.sky },
-    DapUIThread = { fg = c.green },
-    DapUIStoppedThread = { fg = c.sky },
-    DapUISource = { fg = c.lavender },
-    DapUILineNumber = { fg = c.sky },
-    DapUIFloatBorder = { link = "FloatBorder" },
-    DapUIWatchesEmpty = { fg = c.maroon },
-    DapUIWatchesValue = { fg = c.green },
-    DapUIWatchesError = { fg = c.maroon },
-    DapUIBreakpointsPath = { fg = c.sky },
-    DapUIBreakpointsInfo = { fg = c.green },
-    DapUIBreakpointsCurrentLine = { fg = c.green },
-    DapUIBreakpointsDisabledLine = { fg = c.surface2 },
-    DapUIStepOver = { fg = c.blue },
-    DapUIStepOverNC = { link = "DapUIStepOver" },
-    DapUIStepInto = { fg = c.blue },
-    DapUIStepIntoNC = { link = "DapUIStepInto" },
-    DapUIStepBack = { fg = c.blue },
-    DapUIStepBackNC = { link = "DapUIStepBack" },
-    DapUIStepOut = { fg = c.blue },
-    DapUIStepOutNC = { link = "DapUIStepOut" },
-    DapUIStop = { fg = c.red },
-    DapUIStopNC = { link = "DapUIStop" },
-    DapUIPlayPause = { fg = c.green },
-    DapUIPlayPauseNC = { link = "DapUIPlayPause" },
-    DapUIRestart = { fg = c.green },
-    DapUIRestartNC = { link = "DapUIRestart" },
-    DapUIUnavailable = { fg = c.surface1 },
-    DapUIUnavailableNC = { link = "DapUIUnavailable" },
-    DapUIWinSelect = { fg = c.peach },
-
-    NeotestPassed = { fg = c.green },
-    NeotestFailed = { fg = c.red },
-    NeotestRunning = { fg = c.yellow },
-    NeotestSkipped = { fg = c.blue },
-    NeotestTest = { fg = c.text },
-    NeotestNamespace = { fg = c.mauve },
-    NeotestFocused = { underline = true },
-    NeotestFile = { fg = c.blue },
-    NeotestDir = { fg = c.blue },
-    NeotestIndent = { fg = c.overlay1 },
-    NeotestExpandMarker = { fg = c.overlay1 },
-    NeotestAdapterName = { fg = c.maroon },
-    NeotestWinSelect = { fg = c.blue },
-    NeotestMarked = { fg = c.peach },
-    NeotestTarget = { fg = c.red },
-    NeotestUnknown = { fg = c.text },
 
     BufferLineFill = { bg = none },
     BufferLineBackground = { fg = c.overlay1, bg = none },
@@ -725,9 +570,6 @@ function M.load(flavour)
     BufferLineModified = { fg = c.peach, bg = none },
     BufferLineModifiedVisible = { fg = c.peach, bg = none },
     BufferLineModifiedSelected = { fg = c.green, bg = none },
-    BufferLineCloseButton = { fg = c.overlay0, bg = none },
-    BufferLineCloseButtonVisible = { fg = c.overlay1, bg = none },
-    BufferLineCloseButtonSelected = { fg = c.text, bg = none },
     BufferLineTab = { fg = c.overlay1, bg = none },
     BufferLineTabSelected = { fg = c.blue, bg = none, bold = true },
     BufferLineTabSeparator = { fg = c.surface0, bg = none },
@@ -752,14 +594,10 @@ function M.load(flavour)
     BufferLineHintDiagnostic = { fg = c.teal, bg = none },
     BufferLineHintSelected = { fg = c.text, bg = none, bold = true },
     BufferLineHintDiagnosticSelected = { fg = c.teal, bg = none, bold = true },
-
-    NotificationInfo = { fg = c.blue, bg = none },
-    NotificationWarning = { fg = c.yellow, bg = none },
-    NotificationError = { fg = c.red, bg = none },
   })
 
   for i, color in ipairs(rainbow) do
-    h(0, "RenderMarkdownH" .. i, { fg = color })
+    h(0, "RenderMarkdownH" .. i, { fg = color, bold = true })
     h(0, "RenderMarkdownH" .. i .. "Bg", { bg = blend(color, c.base, md_alpha) })
   end
 
@@ -793,6 +631,48 @@ function M.load(flavour)
     PhaseStlRec = { fg = c.red, bg = none },
     PhaseStlProgress = { fg = c.overlay2, bg = none },
   })
+
+  local ansi = c.is_light
+      and {
+        c.subtext1,
+        c.red,
+        c.green,
+        c.yellow,
+        c.blue,
+        c.pink,
+        c.teal,
+        c.surface2,
+        c.subtext0,
+        c.red,
+        c.green,
+        c.yellow,
+        c.blue,
+        c.pink,
+        c.teal,
+        c.surface1,
+      }
+    or {
+      c.surface1,
+      c.red,
+      c.green,
+      c.yellow,
+      c.blue,
+      c.pink,
+      c.teal,
+      c.subtext1,
+      c.surface2,
+      c.red,
+      c.green,
+      c.yellow,
+      c.blue,
+      c.pink,
+      c.teal,
+      c.subtext0,
+    }
+
+  for i, color in ipairs(ansi) do
+    vim.g["terminal_color_" .. (i - 1)] = color
+  end
 end
 
 return M

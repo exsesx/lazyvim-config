@@ -1,4 +1,4 @@
-# ADR 0004: Language Toolchains, Lazy-Loading Overrides, and VS Code Parity
+# ADR 0004: Language Toolchains, Lazy-Loading Overrides, and Comment Linting
 
 ## Status
 
@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-This config supports both terminal Neovim (with Swift, TypeScript, Python, SQL, Rust, and Markdown tooling) and the `vscode-neovim` extension, while minimizing eager plugin loading.
+This config targets terminal Neovim with Swift, TypeScript, Python, SQL, Rust, and Markdown tooling while minimizing eager plugin loading and keeping Lua source free of prose comments.
 
 ## Decisions
 
@@ -17,8 +17,5 @@ This config supports both terminal Neovim (with Swift, TypeScript, Python, SQL, 
    - Disable diagnostics on `.env` and `.env.*` buffers to suppress `bashls` false positives.
    - Configure Swift's `sourcekit` with `mason = false` (provided by Apple's Swift toolchain) and use `xcrun lldb-dap` instead of a generic LLVM adapter for Swift debugging.
 
-2. **VS Code Neovim parity (`lua/config/keymaps/vscode.lua`)**
-   - Align single-command VS Code shortcuts with `~/.config/zed/keymap.json` where Zed has an equivalent, including `<leader>1`-`<leader>9` tab navigation and swapped `<leader>do`/`<leader>dO` debugger shortcuts matching `lua/plugins/dap.lua`.
-   - Unmap Neovim's built-in `grr`/`grn`/`gra` defaults in VS Code mode so `gr` references fire immediately without waiting for `timeoutlen`.
-   - Use `vscode.action` for visual formatting because it forwards the active visual range and restores selection automatically.
-   - Mirror terminal `copy-utils.lua` clipboard reference formats in VS Code mode.
+2. **Zero-comment Lua policy (`scripts/lint-comments.lua`)**
+   - Enforce zero prose comments across `init.lua`, `colors/`, `lua/`, `scripts/`, and `tests/` using Neovim's bundled Lua Tree-sitter parser (`(comment)` query). Only `---@...` LuaLS annotations and `-- stylua: ignore*` directives are exempt; non-obvious rationale lives in `docs/adr/`.

@@ -1,7 +1,3 @@
-if vim.g.vscode then
-  return
-end
-
 local function create_scratch_buffer(lines, name, ft)
   local buf = vim.api.nvim_get_current_buf()
 
@@ -12,7 +8,7 @@ local function create_scratch_buffer(lines, name, ft)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = ft or ""
   vim.api.nvim_buf_set_name(buf, ("DiffClipboard: %s [%d]"):format(name, buf))
-  vim.keymap.set("n", "q", "<Cmd>tabclose<CR>", { buffer = buf, desc = "Close DiffClipboard" })
+  vim.keymap.set("n", "q", "<Cmd>tabclose<CR>", { buf = buf, desc = "Close DiffClipboard" })
 
   return buf
 end

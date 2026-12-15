@@ -16,6 +16,5 @@ return {
       { "<C-g>S", mode = "i", desc = "Add surround on new lines" },
     },
     config = true,
-    vscode = true,
   },
 }
