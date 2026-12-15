@@ -188,9 +188,13 @@ return function(t)
     local main_win = vim.api.nvim_get_current_win()
     local items = {}
     local cleared = 0
+    local closed = 0
     local picker = {
       main = main_win,
       opts = {},
+      close = function()
+        closed = closed + 1
+      end,
       cwd = function()
         return t.temp
       end,
@@ -240,6 +244,14 @@ return function(t)
     explorer.actions.explorer_confirm(picker)
     t.equal(vim.api.nvim_buf_get_name(0), buf_b)
     assert(vim.fn.bufloaded(buf_a) == 1)
+    t.equal(closed, 0)
+
+    picker.opts.jump = { close = true }
+    t.buffer({ "a.txt", "b.txt" })
+    t.keys("1GVj")
+    explorer.actions.explorer_confirm(picker)
+    t.equal(closed, 1)
+    picker.opts.jump = nil
 
     explorer.actions.explorer_expand_all(picker)
     t.equal(updated, 3)

@@ -351,6 +351,10 @@ local function explorer_open_visual(picker)
 
     Actions.update(picker, { refresh = true })
   elseif has_files then
+    if picker.opts and picker.opts.jump and picker.opts.jump.close and picker.close then
+      picker:close()
+    end
+
     if picker.main and vim.api.nvim_win_is_valid(picker.main) then
       vim.api.nvim_set_current_win(picker.main)
     end
@@ -644,32 +648,44 @@ return {
               require("config.jj").setup_snacks_explorer()
             end
 
-            return require("snacks.picker.source.explorer").setup(opts)
-          end,
-          layout = {
-            config = function(layout)
-              for _, box in ipairs(layout.layout) do
-                if box.win == "input" then
-                  box.border = "none"
-                  box.title = nil
-                end
-              end
+            opts = require("snacks.picker.source.explorer").setup(opts)
 
-              if vim.o.columns < 65 then
-                layout.layout.position = "float"
-                layout.layout.width = 0.85
-                layout.layout.min_width = 24
-                layout.layout.height = 0.85
-                layout.layout.border = "rounded"
-              else
-                layout.layout.position = "left"
-                layout.layout.width = math.max(24, math.min(40, math.floor(vim.o.columns * 0.4)))
-                layout.layout.min_width = 24
-                layout.layout.height = 0
-                layout.layout.border = "none"
-              end
-            end,
-          },
+            local base_layout = opts.layout
+            if type(base_layout) == "string" then
+              base_layout = { preset = base_layout }
+            end
+
+            opts.layout = vim.tbl_extend("force", base_layout or {}, {
+              config = function(layout)
+                for _, box in ipairs(layout.layout) do
+                  if box.win == "input" then
+                    box.border = "none"
+                    box.title = nil
+                  end
+                end
+
+                local floating = vim.o.columns < 65
+                opts.auto_close = floating
+                opts.jump = vim.tbl_extend("force", opts.jump or {}, { close = floating })
+
+                if floating then
+                  layout.layout.position = "float"
+                  layout.layout.width = 0.85
+                  layout.layout.min_width = 24
+                  layout.layout.height = 0.85
+                  layout.layout.border = "rounded"
+                else
+                  layout.layout.position = "left"
+                  layout.layout.width = math.max(24, math.min(40, math.floor(vim.o.columns * 0.4)))
+                  layout.layout.min_width = 24
+                  layout.layout.height = 0
+                  layout.layout.border = "none"
+                end
+              end,
+            })
+
+            return opts
+          end,
           icons = {
             git = {
               added = "",
