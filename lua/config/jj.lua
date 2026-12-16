@@ -86,10 +86,6 @@ local function schedule_root_refresh(root)
     vim.schedule_wrap(function()
       M.refresh_label(root)
 
-      if explorer_state[root] then
-        explorer_state[root].last = 0
-      end
-
       if package.loaded["snacks.explorer.watch"] then
         require("snacks.explorer.watch").refresh()
       end
