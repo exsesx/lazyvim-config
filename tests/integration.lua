@@ -137,6 +137,8 @@ local function check_markdown_ergonomics()
   vim.wait(400)
 
   assert(not Snacks.words.is_enabled({ buf = buf }), "Expected Snacks.words disabled on markdown")
+  assert(Snacks.image.config.doc.inline == false, "Expected Snacks.image inline disabled")
+  assert(Snacks.image.config.doc.float == true, "Expected Snacks.image float-on-hover enabled")
   assert(vim.wo.breakindent == true, "Expected breakindent enabled on markdown")
   assert(vim.wo.breakindentopt == "list:-1", "Expected list hanging breakindent on markdown")
 

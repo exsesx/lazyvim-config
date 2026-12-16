@@ -554,6 +554,8 @@ return {
     image = {
       enabled = not vim.g.lite_mode,
       doc = {
+        inline = false,
+        float = true,
         max_width = 60,
         max_height = 24,
       },

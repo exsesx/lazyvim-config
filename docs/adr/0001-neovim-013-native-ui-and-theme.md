@@ -35,5 +35,5 @@ LazyVim ships `catppuccin/nvim`, `tokyonight.nvim`, `lualine.nvim`, `noice.nvim`
    - Restrict `snacks.words.modes` to `{ "n", "c" }` to avoid extmark scans and `documentHighlight` LSP traffic during insert mode.
    - Use fractional `snacks.notifier.width` (`min = 24`, `max = 0.8`) so notifications adapt dynamically when panes resize.
    - Set `SNACKS_KITTY=1` when `TERM_PROGRAM == "rex"` because Rex supports Kitty Unicode placeholders (`U=1`) while Snacks' terminal probe does not yet recognize Rex by name.
-   - Patch `snacks.image.placement._render` and `snacks.image.inline.conceal` lazily on document filetypes so inline images and their virtual lines hide in insert and visual modes and reappear in normal, command, and terminal modes. Revisit if Snacks adds native mode-scoped inline image hiding.
+   - Use float-on-hover document images (`snacks.image.doc = { inline = false, float = true }`) so images never reflow Markdown lines or require monkey-patching `snacks.image` internals across modes.
    - Strip `c`, `r`, and `o` from `formatoptions` in a `FileType` autocmd (which runs after ftplugins) so newlines never auto-insert comment leaders.
