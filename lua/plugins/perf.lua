@@ -12,7 +12,7 @@ return {
       "typescriptreact",
       "svelte",
       "vue",
-      "markdown",
+      "markdown.mdx",
     },
     opts = {
       opts = {

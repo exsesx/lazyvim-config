@@ -245,21 +245,6 @@ local function progress_label()
   return math.floor(cur * 100 / total) .. "%%"
 end
 
-local function showcmd_segment()
-  local ok, res = pcall(vim.api.nvim_eval_statusline, "%S", {})
-  if not ok or type(res) ~= "table" or not res.str or res.str == "" then
-    return ""
-  end
-
-  local str = res.str
-  if vim.g.mapleader == " " then
-    str = str:gsub("^<20>", "<leader>")
-  end
-  str = str:gsub("<20>", "<Space>")
-
-  return "%#PhaseStlDim#" .. escape(str) .. " "
-end
-
 local function search_segment(buf)
   if vim.v.hlsearch == 0 then
     search_cache.key = nil
@@ -358,11 +343,6 @@ function M.render()
   local search = search_segment(buf)
   if search ~= "" then
     right[#right + 1] = search
-  end
-
-  local showcmd = showcmd_segment()
-  if showcmd ~= "" then
-    right[#right + 1] = showcmd
   end
 
   local rec = vim.fn.reg_recording()

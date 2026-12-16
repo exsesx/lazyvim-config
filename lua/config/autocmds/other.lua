@@ -2,8 +2,12 @@ local group = vim.api.nvim_create_augroup("user_other", { clear = true })
 
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
-  pattern = "markdown",
-  command = "setlocal nospell",
+  pattern = { "markdown", "markdown.mdx" },
+  callback = function()
+    vim.opt_local.spell = false
+    vim.opt_local.breakindent = true
+    vim.opt_local.breakindentopt = "list:-1"
+  end,
 })
 
 local image_render_modes = { n = true, c = true, t = true }
@@ -96,6 +100,10 @@ vim.api.nvim_create_autocmd("LspAttach", {
   group = group,
   callback = function(args)
     local client = vim.lsp.get_client_by_id(args.data and args.data.client_id)
+    if client and client.name == "marksman" then
+      client.server_capabilities.semanticTokensProvider = nil
+    end
+
     if not (client and client:supports_method("textDocument/foldingRange", args.buf)) then
       return
     end

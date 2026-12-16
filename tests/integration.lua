@@ -77,6 +77,7 @@ local function check_native_013()
     "Expected phase colorscheme, got " .. tostring(vim.g.colors_name)
   )
   assert(vim.g.terminal_color_0 == "#444850", "Expected Phase Mocha ANSI palette loaded")
+  assert(vim.o.showcmd == false, "Expected showcmd disabled to avoid double statusline redraws")
   assert(package.loaded["snacks.statuscolumn"] == nil, "snacks.statuscolumn should not load")
   assert(package.loaded["lualine"] == nil, "lualine should not load")
 
@@ -93,6 +94,108 @@ local function check_native_013()
   io.stdout:write("PASS native 0.13 theme, statusline, diagnostics, and ]C guard\n")
 end
 
+local function check_markdown_ergonomics()
+  local label_hl = api.nvim_get_hl(0, { name = "@markup.link.label", link = false })
+  local url_hl = api.nvim_get_hl(0, { name = "@markup.link.url.markdown_inline", link = false })
+  local icon_hl = api.nvim_get_hl(0, { name = "RenderMarkdownLink", link = false })
+  local h1_hl = api.nvim_get_hl(0, { name = "@markup.heading.1.markdown", link = false })
+  local head_hl = api.nvim_get_hl(0, { name = "RenderMarkdownTableHead", link = false })
+  local row_hl = api.nvim_get_hl(0, { name = "RenderMarkdownTableRow", link = false })
+  local todo_hl = api.nvim_get_hl(0, { name = "RenderMarkdownTodo", link = false })
+  local checked_hl = api.nvim_get_hl(0, { name = "@markup.list.checked", link = false })
+  assert(not label_hl.underline, "Expected markdown link label without underline")
+  assert(not url_hl.underline, "Expected raw markdown link URL without underline")
+  assert(not icon_hl.underline, "Expected RenderMarkdownLink icon without underline")
+  assert(h1_hl.bold == true, "Expected markdown H1 text bold")
+  assert(head_hl.fg ~= row_hl.fg, "Expected table head and row border colors to differ")
+  assert(todo_hl.fg ~= checked_hl.fg, "Expected todo and checked checkbox colors to differ")
+
+  local lsp_opts = LazyVim.opts("nvim-lspconfig")
+  local marksman = lsp_opts.servers and lsp_opts.servers.marksman
+  assert(
+    marksman
+      and marksman.capabilities
+      and marksman.capabilities.textDocument.semanticTokens == vim.NIL,
+    "Expected marksman semantic tokens disabled"
+  )
+
+  local conform_opts = LazyVim.opts("conform.nvim")
+  local md_fmt = conform_opts.formatters and conform_opts.formatters["markdownlint-cli2"]
+  assert(
+    md_fmt and md_fmt.prepend_args and md_fmt.prepend_args[1] == "--config",
+    "Expected conform markdownlint-cli2 to pass --config"
+  )
+
+  local buf = api.nvim_create_buf(true, false)
+  api.nvim_set_current_buf(buf)
+  api.nvim_buf_set_lines(buf, 0, -1, false, {
+    "- [BE] Довести ([ZP-12705](https://zeely.atlassian.net/browse/ZP-12705)) до мерджу",
+    "- [-] Todo item",
+    "> [!NOTE]",
+  })
+  vim.bo[buf].filetype = "markdown"
+  vim.wait(400)
+
+  assert(not Snacks.words.is_enabled({ buf = buf }), "Expected Snacks.words disabled on markdown")
+  assert(vim.wo.breakindent == true, "Expected breakindent enabled on markdown")
+  assert(vim.wo.breakindentopt == "list:-1", "Expected list hanging breakindent on markdown")
+
+  local ns = require("render-markdown.core.ui").ns
+  assert(vim.wo.conceallevel == 3, "Expected conceallevel=3 in Normal mode")
+  assert(vim.wo.concealcursor == "nc", "Expected concealcursor=nc in Normal mode")
+  local marks = api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+  assert(#marks > 0, "Expected render-markdown marks")
+
+  local has_jira_inline_link = false
+  for _, mark in ipairs(marks) do
+    local virt = mark[4].virt_text
+    if mark[4].virt_text_pos == "inline" and virt and virt[1] and virt[1][1] == "󰌃 " then
+      has_jira_inline_link = true
+      assert(
+        mark[4].hl_mode == "replace",
+        "Expected inline link icon to use hl_mode=replace via custom_handlers"
+      )
+    end
+  end
+  assert(has_jira_inline_link, "Expected Jira inline link icon extmark")
+
+  local line1 = api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+  local be_col = line1:find("[BE]", 1, true) - 1
+  local has_be_noconceal = false
+  for _, cap in ipairs(vim.inspect_pos(buf, 0, be_col).treesitter) do
+    if cap.capture == "noconceal" then
+      has_be_noconceal = true
+    end
+  end
+  assert(has_be_noconceal, "Expected @noconceal capture on bare [BE] bracket")
+
+  local todo_bracket_col = api.nvim_buf_get_lines(buf, 1, 2, false)[1]:find("[-]", 1, true) - 1
+  for _, cap in ipairs(vim.inspect_pos(buf, 1, todo_bracket_col).treesitter) do
+    assert(cap.capture ~= "noconceal", "Expected [-] custom checkbox excluded from @noconceal")
+  end
+
+  api.nvim_feedkeys("v", "nx", false)
+  vim.wait(200)
+  assert(vim.wo.conceallevel == 0, "Expected conceallevel=0 in Visual mode")
+  assert(
+    #api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) == 0,
+    "Expected render-markdown marks cleared in Visual mode"
+  )
+  api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+  vim.wait(200)
+  assert(vim.wo.conceallevel == 3, "Expected conceallevel=3 after leaving Visual mode")
+  assert(
+    #api.nvim_buf_get_extmarks(buf, ns, 0, -1, {}) > 0,
+    "Expected render-markdown marks restored in Normal mode"
+  )
+
+  require("render-markdown").set(false)
+  vim.wait(100)
+  assert(vim.wo.conceallevel == 0, "Expected conceallevel=0 when render-markdown is toggled off")
+  require("render-markdown").set(true)
+  io.stdout:write("PASS markdown render modes, @noconceal, link handlers, and highlights\n")
+end
+
 local function run()
   require("lazy").load({
     plugins = {
@@ -107,6 +210,7 @@ local function run()
   check_lint("markdownlint-cli2", "#Broken", "# Clean", "MD018")
   check_counter()
   check_native_013()
+  check_markdown_ergonomics()
 end
 
 local ok, err = xpcall(run, debug.traceback)

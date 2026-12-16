@@ -58,7 +58,7 @@ vim.o.inccommand = "split"
 vim.opt.swapfile = false
 
 vim.opt.cmdheight = 0
-vim.o.showcmdloc = "statusline"
+vim.opt.showcmd = false
 vim.opt.shortmess:append("u")
 vim.opt.messagesopt:append({ "timeout:4000", "pager:<CR>", "progress:" })
 

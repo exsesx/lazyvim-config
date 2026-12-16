@@ -576,6 +576,11 @@ return {
     scroll = { enabled = false },
     words = {
       modes = { "n", "c" },
+      filter = function(buf)
+        return vim.g.snacks_words ~= false
+          and vim.b[buf].snacks_words ~= false
+          and not no_indent_filetypes[vim.bo[buf].filetype]
+      end,
     },
     explorer = {
       enabled = true,

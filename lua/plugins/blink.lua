@@ -9,6 +9,7 @@ local prose_filetypes = {
 
 local automatic_prose_sources = {
   lsp = true,
+  markdown = true,
   path = true,
 }
 

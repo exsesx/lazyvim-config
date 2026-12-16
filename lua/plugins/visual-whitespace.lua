@@ -53,7 +53,7 @@ return {
       },
       enabled = true,
       ignore = {
-        filetypes = { "snacks_picker_list", "snacks_picker_input" },
+        filetypes = { "markdown", "markdown.mdx", "snacks_picker_list", "snacks_picker_input" },
         buftypes = {},
       },
     }
