@@ -16,6 +16,8 @@ is manual by default: `<leader>cf` or `<leader>lf`, including visual selections.
   toolchain, plus Xcode's `xcrun lldb-dap` for the configured debugger.
 - Optional Bun on `PATH` to run TypeScript scratch buffers with Enter. The shortcut
   saves the scratch buffer before starting Bun and reports output asynchronously.
+- Optional Rex: `rex-navigator.nvim` moves between Neovim windows and Rex panes with
+  `<C-h/j/k/l>`. Its companion must also be loaded from `~/.config/rex/init.lua`.
 - Markdown linting expects `~/.markdownlint-cli2.yaml`. SQLFluff gets its dialect
   from external configuration, such as `~/.config/sqlfluff/setup.cfg`.
 
@@ -58,6 +60,9 @@ bundled undo tree without loading the full configuration or installing plugins.
 Plugin calls and external processes use stand-ins; these checks do not verify every
 language toolchain. After plugin upgrades, also check the affected workflows in
 a normal editor session.
+
+If `:TSUpdate` fails on a missing `parser-info/*.revision` file, reinstall that
+parser with `:TSInstall! <lang>`; one incomplete install blocks every update.
 
 After plugin or parser updates, run the integration check with the normal config.
 It compiles installed Tree-sitter queries, verifies the native multicursor

@@ -6,15 +6,16 @@ return {
   },
   dependencies = {
     "nvim-lua/plenary.nvim",
-    "sindrets/diffview.nvim",
+    "esmuellert/codediff.nvim",
   },
   opts = {
     disable_context_highlighting = true,
     process_spinner = true,
     graph_style = "kitty",
     kind = "auto",
+    diff_viewer = "codediff",
     integrations = {
-      diffview = true,
+      codediff = true,
       snacks = true,
     },
   },

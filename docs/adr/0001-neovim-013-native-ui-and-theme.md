@@ -26,6 +26,8 @@ LazyVim ships `catppuccin/nvim`, `tokyonight.nvim`, `lualine.nvim`, `noice.nvim`
 
 3. **Native 0.13 `vim._core.ui2`, LSP progress, and deferred LSP features**
    - Disable `noice.nvim` and `nui.nvim`; enable `vim._core.ui2` inside a single `pcall` (with warning fallback if the internal module changes in Neovim 0.14) using `msg.targets = "msg"`, `messagesopt` (`timeout:4000`, `pager:<CR>`, `progress:`), `shortmess+=u`, and `pumborder = "rounded"`.
+   - Pad the `ui2` message window by one column on each side (`lua/config/messages.lua`) by wrapping the private `show_msg`, since `ui2` sizes the window to the exact text width and has no padding option. Clear the gutter before each message so it does not affect the height check that sends long output to the pager, and skip padding when the message already fills the screen width.
+   - Float the `:` command line in the upper part of the screen with `tiny-cmdline.nvim` on top of `ui2`; search stays at the bottom so matches remain visible. Do not return to `noice.nvim`, which has had no commits since November 2025.
    - Render persistent `LspProgress` cards in `snacks.notifier` (with inline progress bars for determinate tasks, live spinner while running, and `LspDetach` cleanup) while bridging `vim.api.nvim_echo(..., { kind = "progress" })` (throttled to 100 ms per client+token) to drive terminal OSC 9;4 without duplicating `ui2` messages.
    - Defer `vim.lsp.document_color` and `vim.lsp.linked_editing_range` until the first `LspAttach` so `vim.lsp` is not eagerly loaded at startup.
    - Disable built-in `nvim_dir_plugin` (`loaded_nvim_dir_plugin = 1`) and `netrwPlugin` so `snacks.explorer` handles directory buffers without a double-trigger race on `nvim .`.

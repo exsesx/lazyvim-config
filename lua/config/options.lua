@@ -70,6 +70,7 @@ local ok, err = pcall(function()
       targets = "msg",
     },
   })
+  require("config.messages").setup()
 end)
 if not ok then
   vim.schedule(function()

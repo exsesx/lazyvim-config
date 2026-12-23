@@ -23,6 +23,29 @@ local plugin_detectors = {
     },
     deps = { "vue", "nuxt" },
   },
+  ["@astrojs/ts-plugin"] = {
+    ft = "astro",
+    files = {
+      "astro.config.js",
+      "astro.config.mjs",
+      "astro.config.cjs",
+      "astro.config.ts",
+      "astro.config.mts",
+    },
+    deps = { "astro" },
+  },
+}
+
+local native_filetypes = {
+  javascript = true,
+  javascriptreact = true,
+  typescript = true,
+  typescriptreact = true,
+}
+
+local project_markers = {
+  { "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" },
+  { ".git" },
 }
 
 local function read_package_json(root)
@@ -71,6 +94,44 @@ local function has_any_file(root, files)
   return false
 end
 
+local function uses_framework(detector, root, pkg)
+  return has_any_file(root, detector.files) or has_dependency(pkg, detector.deps)
+end
+
+local function uses_native_server(bufnr)
+  if not native_filetypes[vim.bo[bufnr].filetype] then
+    return false
+  end
+
+  local root = vim.fs.root(bufnr, project_markers)
+  if not root then
+    return false
+  end
+
+  local typescript = read_package_json(root .. "/node_modules/typescript")
+  local version = typescript and vim.version.parse(typescript.version or "")
+  if not version or version.major < 7 then
+    return false
+  end
+
+  local pkg = read_package_json(root)
+  for _, detector in pairs(plugin_detectors) do
+    if uses_framework(detector, root, pkg) then
+      return false
+    end
+  end
+
+  return true
+end
+
+local function attach_when(root_dir, predicate)
+  return function(bufnr, on_dir)
+    if predicate(bufnr) then
+      root_dir(bufnr, on_dir)
+    end
+  end
+end
+
 local function plugin_enabled_for_root(plugin_name, root, pkg)
   local detector = plugin_detectors[plugin_name]
   if not detector then
@@ -85,7 +146,7 @@ local function plugin_enabled_for_root(plugin_name, root, pkg)
     return false
   end
 
-  return has_any_file(root, detector.files) or has_dependency(pkg, detector.deps)
+  return uses_framework(detector, root, pkg)
 end
 
 return {
@@ -130,6 +191,26 @@ return {
         if prev_before_init then
           return prev_before_init(init_params, config)
         end
+      end
+
+      opts.servers.tsc = { enabled = true, mason = false }
+      opts.setup = opts.setup or {}
+
+      local setup_vtsls = opts.setup.vtsls
+      opts.setup.vtsls = function(server, server_opts)
+        server_opts.root_dir = attach_when(vim.lsp.config[server].root_dir, function(bufnr)
+          return not uses_native_server(bufnr)
+        end)
+
+        if setup_vtsls then
+          return setup_vtsls(server, server_opts)
+        end
+      end
+
+      opts.setup.tsc = function(server, server_opts)
+        local base = vim.lsp.config[server]
+        server_opts.cmd = base.cmd
+        server_opts.root_dir = attach_when(base.root_dir, uses_native_server)
       end
     end,
   },

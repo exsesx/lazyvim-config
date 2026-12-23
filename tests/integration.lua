@@ -198,6 +198,105 @@ local function check_markdown_ergonomics()
   io.stdout:write("PASS markdown render modes, @noconceal, link handlers, and highlights\n")
 end
 
+local function check_prose_completion()
+  require("lazy").load({ plugins = { "blink.cmp" } })
+  local ghost_text = require("blink.cmp.config").completion.ghost_text
+  local buf = api.nvim_create_buf(false, true)
+  api.nvim_set_current_buf(buf)
+
+  vim.bo[buf].filetype = "markdown"
+  assert(not ghost_text.enabled(), "Expected ghost text disabled in markdown")
+
+  vim.bo[buf].filetype = "lua"
+  assert(ghost_text.enabled(), "Expected ghost text enabled in code")
+  io.stdout:write("PASS ghost text stays out of prose\n")
+end
+
+local function check_typescript_routing()
+  require("lazy").load({ plugins = { "nvim-lspconfig" } })
+  local servers = LazyVim.opts("nvim-lspconfig").servers
+  assert(servers.copilot.enabled == false, "Expected Copilot language server disabled")
+
+  local function attached(version, dependencies, filetype)
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/node_modules/typescript", "p")
+    vim.fn.writefile({}, root .. "/package-lock.json")
+    vim.fn.writefile({ vim.json.encode({ dependencies = dependencies }) }, root .. "/package.json")
+    vim.fn.writefile(
+      { vim.json.encode({ version = version }) },
+      root .. "/node_modules/typescript/package.json"
+    )
+
+    local bin = root .. "/node_modules/.bin/tsc"
+    vim.fn.mkdir(vim.fs.dirname(bin), "p")
+    vim.fn.writefile({ "#!/bin/sh", "echo Version " .. version }, bin)
+    vim.fn.setfperm(bin, "rwxr-xr-x")
+
+    local buf = api.nvim_create_buf(false, false)
+    api.nvim_buf_set_name(buf, root .. "/index")
+    vim.api.nvim_buf_call(buf, function()
+      vim.cmd("noautocmd setlocal filetype=" .. filetype)
+    end)
+
+    local names = {}
+    for _, server in ipairs({ "tsc", "vtsls" }) do
+      vim.lsp.config[server].root_dir(buf, function()
+        names[#names + 1] = server
+      end)
+    end
+
+    if names[1] == "tsc" then
+      local start = vim.lsp.rpc.start
+      local command
+      vim.lsp.rpc.start = function(cmd)
+        command = cmd
+      end
+      vim.lsp.config.tsc.cmd({}, { root_dir = vim.fs.root(buf, "package-lock.json") })
+      vim.lsp.rpc.start = start
+      assert(vim.endswith(command[1], "/node_modules/.bin/tsc"), "Expected the project's own tsc")
+    end
+
+    vim.fn.delete(root, "rf")
+
+    return table.concat(names, ",")
+  end
+
+  local plain = { left = "right" }
+  assert(attached("5.9.3", plain, "typescript") == "vtsls", "Expected vtsls for TypeScript 5")
+  assert(attached("7.0.2", plain, "typescript") == "tsc", "Expected tsc for TypeScript 7")
+  assert(
+    attached("7.0.2", { vue = "3" }, "typescript") == "vtsls",
+    "Expected vtsls for Vue on TypeScript 7"
+  )
+  assert(attached("7.0.2", plain, "vue") == "vtsls", "Expected vtsls for Vue files")
+  io.stdout:write("PASS Copilot disabled and TypeScript server routing\n")
+end
+
+local function check_message_padding()
+  local ui = require("vim._core.ui2")
+  ui.cmd = require("vim._core.ui2.cmdline")
+  ui.msg = require("vim._core.ui2.messages")
+  ui.msg.on_option_changed()
+  ui.check_targets()
+  require("config.messages").setup()
+
+  local function show(text)
+    ui.msg.show_msg("msg", "echo", { { 0, text, 0 } }, false, false, text)
+
+    return api.nvim_win_get_width(ui.wins.msg), vim.wo[ui.wins.msg].statuscolumn
+  end
+
+  local width, gutter = show("hello")
+  assert(width == 7 and gutter == " ", "Expected one column of padding on each side")
+
+  ui.msg.msg_clear()
+  width, gutter = show(("x"):rep(vim.o.columns - 2))
+  assert(width == vim.o.columns - 2 and gutter == "", "Expected no padding at full width")
+
+  ui.msg.msg_clear()
+  io.stdout:write("PASS message padding\n")
+end
+
 local function run()
   require("lazy").load({
     plugins = {
@@ -207,12 +306,16 @@ local function run()
       "nvim-lint",
     },
   })
+  require("config.autocmds")
   check_queries()
   check_lint("sqlfluff", "SELECT FROM;", "SELECT 1;", "PRS")
   check_lint("markdownlint-cli2", "#Broken", "# Clean", "MD018")
   check_counter()
   check_native_013()
   check_markdown_ergonomics()
+  check_prose_completion()
+  check_typescript_routing()
+  check_message_padding()
 end
 
 local ok, err = xpcall(run, debug.traceback)

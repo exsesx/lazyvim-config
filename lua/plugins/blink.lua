@@ -79,6 +79,14 @@ return {
 
       opts.keymap = vim.tbl_deep_extend("force", opts.keymap or {}, {
         preset = "enter",
+        ["<CR>"] = {
+          function(cmp)
+            if cmp.is_menu_visible() then
+              return cmp.accept()
+            end
+          end,
+          "fallback",
+        },
         ["<Tab>"] = {
           LazyVim.cmp.map({ "snippet_forward" }),
           function(cmp)
@@ -141,6 +149,11 @@ return {
           range = "prefix",
         },
         list = { selection = { preselect = true, auto_insert = false } },
+        ghost_text = {
+          enabled = function()
+            return not prose_filetypes[vim.bo.filetype]
+          end,
+        },
         menu = {
           auto_show = should_auto_show,
           border = "rounded",
