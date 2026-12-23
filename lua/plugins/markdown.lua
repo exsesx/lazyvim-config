@@ -41,7 +41,8 @@ return {
       },
       pipe_table = {
         preset = "round",
-        cell = "trimmed",
+        cell = "raw",
+        wrap = false,
       },
       quote = {
         icon = "▎",

@@ -485,6 +485,138 @@ local function input_title_width(title)
   return width
 end
 
+local diff_headers_flattened = false
+
+local function flatten_diff_headers()
+  if diff_headers_flattened then
+    return
+  end
+
+  diff_headers_flattened = true
+
+  local diff = require("snacks.picker.util.diff")
+  if
+    type(diff.format_block_header) ~= "function" or type(diff.format_hunk_header) ~= "function"
+  then
+    return
+  end
+
+  local format_block_header = diff.format_block_header
+
+  diff.format_block_header = function(ctx)
+    local lines = format_block_header(ctx)
+    if #lines ~= 3 then
+      return lines
+    end
+
+    local opens_preview = ctx.diff.blocks[1] == ctx.block and #(ctx.diff.header or {}) == 0
+    if opens_preview then
+      return { lines[2] }
+    end
+
+    return { {}, lines[2] }
+  end
+
+  diff.format_hunk_header = function(parse)
+    local header = { { "  " }, { "\u{f4d2} ", "SnacksDiffContextLineNr" }, { " " } }
+    Snacks.picker.highlight.extend(header, parse.context)
+
+    return { {}, header }
+  end
+end
+
+local project_markers = { { "package.json", "go.mod", "Cargo.toml", "pyproject.toml" } }
+local project_roots = {}
+
+local function nested_project_root(path, cwd)
+  local dir = vim.fs.dirname(path)
+  local root = project_roots[dir]
+
+  if root == nil then
+    root = vim.fs.root(dir, project_markers) or false
+    project_roots[dir] = root
+  end
+
+  if not root or not vim.startswith(root, cwd .. "/") then
+    return nil
+  end
+
+  return root
+end
+
+local function grep_format(item, picker)
+  local path = Snacks.picker.util.path(item)
+  if not path then
+    return Snacks.picker.format.file(item, picker)
+  end
+
+  local file_opts = picker.opts.formatters.file
+  local cwd = vim.fs.normalize(picker:cwd())
+  local root = nested_project_root(path, cwd)
+  local ret = {}
+
+  if picker.opts.icons.files.enabled ~= false then
+    local icon, icon_hl = Snacks.util.icon(path, "file", { fallback = picker.opts.icons.files })
+    ret[#ret + 1] =
+      { Snacks.picker.util.align(icon, file_opts.icon_width or 2), icon_hl, virtual = true }
+  end
+
+  ret[#ret + 1] = {
+    "",
+    resolve = function(max_width)
+      local width = math.max(max_width, file_opts.min_width or 40)
+      local base_dir = cwd
+      local chunks = {}
+
+      if root then
+        local project = root:sub(#cwd + 2)
+        chunks[#chunks + 1] = { project, "SnacksPickerDirectory", field = "file" }
+        chunks[#chunks + 1] = { "/", "SnacksPickerDir", field = "file" }
+        width = math.max(width - vim.api.nvim_strwidth(project) - 1, 20)
+        base_dir = root
+      end
+
+      local rest =
+        Snacks.picker.util.truncpath(path, width, { cwd = base_dir, kind = file_opts.truncate })
+      local dir, name = rest:match("^(.*)/(.+)$")
+
+      if dir then
+        chunks[#chunks + 1] = { dir .. "/", "SnacksPickerDir", field = "file" }
+      end
+
+      chunks[#chunks + 1] = { name or rest, "SnacksPickerFile", field = "file" }
+
+      return chunks
+    end,
+  }
+
+  if item.pos and item.pos[1] > 0 then
+    ret[#ret + 1] = { ":", "SnacksPickerDelim" }
+    ret[#ret + 1] = { tostring(item.pos[1]), "SnacksPickerRow" }
+  end
+
+  ret[#ret + 1] = { "  " }
+
+  if item.line then
+    if item.positions then
+      local offset = Snacks.picker.highlight.offset(ret)
+      Snacks.picker.highlight.matches(ret, item.positions, offset)
+    end
+
+    Snacks.picker.highlight.format(item, item.line, ret)
+    ret[#ret + 1] = { " " }
+  end
+
+  return ret
+end
+
+local grep_rows = {
+  format = grep_format,
+  regex = false,
+  matcher = { sort_empty = true },
+  sort = { fields = { "score:desc", "file", "idx" } },
+}
+
 return {
   "snacks.nvim",
   keys = {
@@ -589,6 +721,7 @@ return {
       trash = true,
     },
     notifier = {
+      top_down = false,
       width = { min = 24, max = 0.8 },
     },
     dashboard = {
@@ -668,9 +801,13 @@ return {
       },
     },
     picker = {
+      config = flatten_diff_headers,
       previewers = {
         diff = {
           style = "fancy",
+          wo = {
+            statuscolumn = "",
+          },
         },
       },
       layout = {
@@ -686,7 +823,7 @@ return {
         hidden = " h",
         ignored = " i",
         modified = " m",
-        regex = { icon = " R", value = false },
+        regex = { icon = " R", value = true },
       },
       actions = {
         trouble_open = picker_trouble_open,
@@ -737,9 +874,9 @@ return {
           exclude = { ".jj" },
           matcher = { frecency = true, cwd_bonus = true },
         },
-        grep = {
-          exclude = { ".jj" },
-        },
+        grep = vim.tbl_extend("force", { exclude = { ".jj" } }, grep_rows),
+        grep_word = grep_rows,
+        grep_buffers = grep_rows,
         recent = {
           matcher = { frecency = true, cwd_bonus = true },
         },

@@ -107,7 +107,7 @@ local function check_markdown_ergonomics()
   assert(not url_hl.underline, "Expected raw markdown link URL without underline")
   assert(not icon_hl.underline, "Expected RenderMarkdownLink icon without underline")
   assert(h1_hl.bold == true, "Expected markdown H1 text bold")
-  assert(head_hl.fg ~= row_hl.fg, "Expected table head and row border colors to differ")
+  assert(row_hl.fg and head_hl.fg == row_hl.fg, "Expected matching table header and body borders")
   assert(todo_hl.fg ~= checked_hl.fg, "Expected todo and checked checkbox colors to differ")
 
   local lsp_opts = LazyVim.opts("nvim-lspconfig")

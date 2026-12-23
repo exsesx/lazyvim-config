@@ -402,6 +402,13 @@ function M.load(flavour)
     SnacksPickerPrompt = { fg = c.flamingo },
     SnacksPickerListCursorLine = { bg = c.surface0 },
     SnacksPickerToggle = { fg = c.sky, bg = c.is_light and c.cursorline or c.surface0, bold = true },
+    SnacksPickerDir = { fg = c.overlay1 },
+    SnacksDiffHeader = { fg = c.sky, bg = c.cursorline },
+    SnacksDiffContext = { link = "NormalFloat" },
+    SnacksDiffContextLineNr = { fg = c.overlay0, bg = none },
+    SnacksDiffAddLineNr = { fg = c.green, bg = blend(c.green, c.base, 0.18) },
+    SnacksDiffDeleteLineNr = { fg = c.red, bg = blend(c.red, c.base, 0.18) },
+    SnacksDiffConflictLineNr = { fg = c.yellow, bg = none },
 
     GitSignsAdd = { fg = c.green },
     GitSignsChange = { fg = c.yellow },
@@ -516,7 +523,7 @@ function M.load(flavour)
     RenderMarkdownBullet = { fg = c.sky },
     RenderMarkdownLink = { fg = c.lavender },
     RenderMarkdownTodo = { fg = c.peach },
-    RenderMarkdownTableHead = { fg = c.blue },
+    RenderMarkdownTableHead = { link = "RenderMarkdownTableRow" },
     RenderMarkdownTableRow = { fg = c.overlay0 },
 
     WhichKey = { link = "NormalFloat" },
@@ -634,7 +641,6 @@ function M.load(flavour)
     PhaseStlChange = { fg = c.yellow, bg = none },
     PhaseStlDelete = { fg = c.red, bg = none },
     PhaseStlRec = { fg = c.red, bg = none },
-    PhaseStlProgress = { fg = c.overlay2, bg = none },
   })
 
   local ansi = c.is_light

@@ -350,13 +350,6 @@ function M.render()
     right[#right + 1] = "%#PhaseStlRec#● @" .. escape(rec) .. " "
   end
 
-  if vim.ui and vim.ui.progress_status then
-    local prog = vim.ui.progress_status()
-    if prog and prog ~= "" then
-      right[#right + 1] = "%#PhaseStlProgress#" .. escape(prog) .. " "
-    end
-  end
-
   if package.loaded["dap"] then
     local status = require("dap").status()
     if status and status ~= "" then
